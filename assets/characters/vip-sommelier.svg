@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="bgv" cx="45%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#FFFDF8"/>
+      <stop offset="100%" stop-color="#EFE4CF"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#bgv)"/>
+  <!-- Ivory Coat & Aqua Scarf -->
+  <path d="M22 128 C25 97 42 89 64 89 C86 89 103 97 106 128 Z" fill="#FAF6EC" stroke="#D4AF37" stroke-width="1.5"/>
+  <path d="M46 90 Q64 106 82 90 L76 108 Q64 114 52 108 Z" fill="#66CCCC"/>
+  <circle cx="64" cy="101" r="4" fill="#D4AF37"/>
+  <!-- Hair Back -->
+  <ellipse cx="64" cy="64" rx="28" ry="26" fill="#7C5943"/>
+  <!-- Neck & Face -->
+  <rect x="57" y="77" width="14" height="15" rx="5" fill="#F4D7C0"/>
+  <ellipse cx="64" cy="60" rx="21" ry="23" fill="#F9E0CB"/>
+  <!-- Chic Lake-Aqua Tea Hat & Champagne Gold Ribbon -->
+  <ellipse cx="64" cy="39" rx="38" ry="11" fill="#53B4B4" stroke="#3F9393" stroke-width="1.5"/>
+  <path d="M41 37 C43 18 85 18 87 37 Z" fill="#66CCCC"/>
+  <path d="M42 35 Q64 40 86 35" fill="none" stroke="#D4AF37" stroke-width="4.5" stroke-linecap="round"/>
+  <circle cx="80" cy="34" r="5" fill="#E8C96A"/>
+  <!-- Graceful Eyes & Warm Smile -->
+  <circle cx="55" cy="59" r="2.3" fill="#3B322C"/>
+  <circle cx="73" cy="59" r="2.3" fill="#3B322C"/>
+  <ellipse cx="49" cy="65" rx="4" ry="2" fill="#E49F96" opacity="0.5"/>
+  <ellipse cx="79" cy="65" rx="4" ry="2" fill="#E49F96" opacity="0.5"/>
+  <path d="M57 71 Q64 76 71 71" fill="none" stroke="#B76D62" stroke-width="2" stroke-linecap="round"/>
+</svg>

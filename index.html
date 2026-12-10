@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="伯爵茶山谷" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#DCE6E1" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>伯爵茶山谷 · Earl Grey Valley</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app" class="in-splash">
+    <canvas id="game-canvas" aria-label="伯爵茶山谷 2.5D 等距遊戲地圖"></canvas>
+
+    <!-- Title / Splash Screen Overlay -->
+    <section class="splash-overlay" id="splash-overlay" aria-label="伯爵茶山谷標題封面">
+      <button class="icon-btn glass-pill splash-settings-btn" id="btn-splash-settings" title="遊戲設定">
+        <span data-icon="settings"></span>
+      </button>
+
+      <div class="splash-card glass-card">
+        <div class="splash-crest" aria-hidden="true">
+          <span class="splash-crest-icon" data-icon="assam-tea"></span>
+        </div>
+        <div class="splash-eyebrow">BRITISH COUNTRYSIDE ESTATE</div>
+        <h1 class="splash-title">伯爵茶山谷</h1>
+        <p class="splash-en">EARL GREY VALLEY</p>
+        <p class="splash-tagline">茶香縈繞的英倫河谷 · 種植、烘焙與復古蒸汽火車模擬經營</p>
+
+        <div class="splash-actions">
+          <button class="btn splash-btn" id="btn-splash-continue" disabled>
+            <span data-icon="play"></span>
+            <span>繼續山谷（Continue）</span>
+          </button>
+          <div class="splash-meta muted" id="splash-continue-meta">正在檢查山谷存檔...</div>
+
+          <button class="btn splash-btn" id="btn-splash-new">
+            <span data-icon="sparkle"></span>
+            <span>開新山谷（New Valley）</span>
+          </button>
+        </div>
+
+        <!-- Overwrite Confirmation Box -->
+        <div class="splash-confirm hidden" id="splash-confirm-box">
+          <p class="splash-confirm-text">偵測到現有山谷進度，開新山谷將會覆蓋舊存檔，確定要重新開始嗎？</p>
+          <div class="splash-confirm-btns">
+            <button class="btn btn-sm" id="btn-splash-confirm-cancel">取消返回</button>
+            <button class="btn btn-sm btn-danger" id="btn-splash-confirm-ok">確認覆蓋開新</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top Liquid Glass HUD -->
+    <header class="hud-top">
+      <div class="hud-group hud-brand glass-pill" id="btn-level-pill" title="查看山谷成長里程碑">
+        <div class="level-badge" id="hud-level">Lv.1</div>
+        <div class="brand-meta">
+          <div class="brand-title-row">
+            <span class="valley-title" id="hud-title">河畔小茶園</span>
+            <span class="milestone-dot hidden" id="hud-milestone-dot"></span>
+          </div>
+          <div class="xp-bar-track">
+            <div class="xp-bar-fill" id="hud-xp-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-stats glass-pill">
+        <div class="stat-chip" id="stat-chip-coins" title="山谷金幣">
+          <span class="stat-icon accent-gold" data-icon="coin"></span>
+          <span class="stat-val" id="hud-coins">320</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-chip" title="居民人口 / 人口上限">
+          <span class="stat-icon accent-sage" data-icon="pop"></span>
+          <span class="stat-val" id="hud-pop">6 / 8</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-chip" title="山谷幸福度（提升訂單金幣獎勵）">
+          <span class="stat-icon accent-terra" data-icon="heart"></span>
+          <span class="stat-val" id="hud-happiness">12</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-chip" title="沙漏加速券（立即完成作物或當前工坊排隊）">
+          <span class="stat-icon accent-aqua" data-icon="ticket"></span>
+          <span class="stat-val" id="hud-tickets">3</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-chip weather-chip" id="hud-weather" title="山谷天氣循環：細雨時農作物生長加速 +20%">
+          <span class="stat-icon accent-aqua" id="hud-weather-icon"></span>
+          <span class="stat-val" id="hud-weather-text">晴朗山谷</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-utilities">
+        <button class="icon-btn glass-pill" id="btn-audio" title="開關背景音樂與音效">
+          <span data-icon="soundOff" id="audio-icon-slot"></span>
+        </button>
+        <button class="icon-btn glass-pill" id="btn-save-menu" title="設定、重播教學與 JSON 存檔">
+          <span data-icon="settings"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Persistent Compact Objective Tracker (top-left, auto-hides during splash/FTUE/mode banner) -->
+    <button class="objective-tracker glass-card hidden" id="objective-tracker" title="點擊前往目前山谷目標">
+      <span class="objective-icon" data-icon="compass"></span>
+      <div class="objective-body">
+        <span class="objective-label">當前目標</span>
+        <span class="objective-text" id="objective-text">完成 2 張貨車訂單 [0/2]</span>
+      </div>
+      <span class="objective-arrow" data-icon="arrowRight"></span>
+    </button>
+
+    <!-- Active Mode Banner (Edit / Placement) -->
+    <div class="mode-banner glass-card hidden" id="mode-banner">
+      <div class="mode-banner-text" id="mode-banner-text"></div>
+      <div class="mode-banner-actions" id="mode-banner-actions"></div>
+    </div>
+
+    <!-- Non-blocking FTUE Spotlight + Butler Bubble Layer -->
+    <div class="ftue-layer hidden" id="ftue-layer" aria-live="polite">
+      <div class="ftue-spotlight-ring hidden" id="ftue-spotlight-ring"></div>
+      <button class="btn glass-pill ftue-skip-btn" id="btn-ftue-skip" title="跳過新手教學">Skip 跳過教學</button>
+      <div class="ftue-bubble glass-card" id="ftue-bubble">
+        <div class="ftue-avatar" id="ftue-avatar" aria-hidden="true">
+          <span data-icon="assam-tea"></span>
+        </div>
+        <div class="ftue-content">
+          <div class="ftue-head">
+            <span class="ftue-butler-name">茶園管家 · 阿爾弗雷德</span>
+            <span class="tag tag-gold" id="ftue-reward-tag">獎勵 +30 金幣</span>
+          </div>
+          <div class="ftue-step-label" id="ftue-step-label">步驟 1/4</div>
+          <p class="ftue-text" id="ftue-text"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Villager Quote Card with Framed Portrait -->
+    <div class="villager-toast glass-card hidden" id="villager-card">
+      <div class="portrait-medallion villager-portrait" id="villager-portrait" aria-hidden="true">
+        <span data-icon="pop"></span>
+      </div>
+      <div class="villager-card-body">
+        <div class="villager-card-header">
+          <span class="villager-name" id="villager-card-name"></span>
+          <span class="villager-reward" id="villager-card-reward"></span>
+        </div>
+        <p class="villager-quote" id="villager-card-quote"></p>
+      </div>
+    </div>
+
+    <!-- VIP Royal Balloon Event Floating Ribbon -->
+    <button class="vip-ribbon glass-card hidden" id="vip-ribbon" title="點擊查看皇家熱氣球 VIP 限時委託">
+      <span class="vip-ribbon-icon" data-icon="balloon"></span>
+      <div class="vip-ribbon-body">
+        <span class="vip-ribbon-title">皇家 VIP 熱氣球</span>
+        <span class="vip-ribbon-timer" id="vip-ribbon-timer">180s</span>
+      </div>
+    </button>
+
+    <!-- Game Juice Parabolic Flying Layer -->
+    <div class="juice-layer" id="juice-layer" aria-hidden="true"></div>
+
+    <!-- Subtle Toast Container -->
+    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+    <!-- Bottom Dock -->
+    <footer class="hud-bottom">
+      <!-- Crop Brush Bar -->
+      <div class="crop-bar glass-pill" id="crop-bar" title="選擇作物後，按住滑鼠拖曳即可一筆掃過播種與收割"></div>
+
+      <!-- Main Navigation Dock -->
+      <nav class="action-dock glass-pill" aria-label="主要功能選單">
+        <button class="dock-btn" id="btn-open-build">
+          <span class="dock-icon" data-icon="build"></span>
+          <span class="dock-label">建造</span>
+        </button>
+        <button class="dock-btn" id="btn-toggle-edit">
+          <span class="dock-icon" data-icon="edit"></span>
+          <span class="dock-label">佈置</span>
+        </button>
+        <button class="dock-btn" id="btn-open-truck">
+          <span class="dock-icon" data-icon="truck"></span>
+          <span class="dock-label">貨車</span>
+          <span class="dock-badge hidden" id="badge-truck">0</span>
+        </button>
+        <button class="dock-btn" id="btn-open-train">
+          <span class="dock-icon" data-icon="train"></span>
+          <span class="dock-label">火車</span>
+          <span class="dock-badge hidden" id="badge-train"></span>
+        </button>
+        <button class="dock-btn" id="btn-open-storage">
+          <span class="dock-icon" data-icon="barn"></span>
+          <span class="dock-label">倉庫</span>
+          <span class="dock-badge warn-dot hidden" id="badge-storage">!</span>
+        </button>
+        <button class="dock-btn" id="btn-open-milestone">
+          <span class="dock-icon" data-icon="milestone"></span>
+          <span class="dock-label">目標</span>
+          <span class="dock-badge hidden" id="badge-milestone">!</span>
+        </button>
+      </nav>
+    </footer>
+
+    <!-- Low-profile Corner Dev / Debug Gear Button -->
+    <button class="dev-corner-btn glass-pill" id="btn-dev-toggle" title="展開／收合 Dev 測試面板（快捷鍵 ~）" aria-label="開發者測試面板">
+      <span data-icon="gear"></span>
+    </button>
+
+    <!-- Camera Zoom Controls -->
+    <div class="camera-controls glass-pill">
+      <button class="cam-btn" id="btn-zoom-in" title="放大畫面"><span data-icon="zoomIn"></span></button>
+      <button class="cam-btn" id="btn-zoom-reset" title="重置視角"><span data-icon="center"></span></button>
+      <button class="cam-btn" id="btn-zoom-out" title="縮小畫面"><span data-icon="zoomOut"></span></button>
+    </div>
+
+    <!-- Collapsible Dev / Debug Panel -->
+    <aside class="dev-panel glass-card hidden" id="dev-panel" aria-label="開發者測試面板">
+      <div class="dev-header">
+        <span class="dev-title">Dev / Debug 測試工具</span>
+        <button class="modal-close-sm" id="btn-dev-close" title="收合面板"><span data-icon="close"></span></button>
+      </div>
+      <div class="dev-body">
+        <div class="dev-row">
+          <span class="dev-label">生產速率</span>
+          <div class="dev-btn-group">
+            <button class="dev-chip active" data-dev="speed:1">1×</button>
+            <button class="dev-chip" data-dev="speed:5">5×</button>
+            <button class="dev-chip" data-dev="speed:20">20×</button>
+          </div>
+        </div>
+        <div class="dev-grid">
+          <button class="dev-action" data-dev="instant-all">瞬間完成作物/工坊</button>
+          <button class="dev-action" data-dev="add-coins">+1,000 金幣</button>
+          <button class="dev-action" data-dev="add-materials">+5 全建材與契約</button>
+          <button class="dev-action" data-dev="add-tickets">+5 沙漏加速券</button>
+          <button class="dev-action" data-dev="summon-train">立即召喚蒸汽火車</button>
+          <button class="dev-action" data-dev="summon-vip">召喚皇家熱氣球 VIP</button>
+          <button class="dev-action" data-dev="cycle-weather">切換天氣光影</button>
+          <button class="dev-action" data-dev="stock-items">補充各類農作與茶點</button>
+          <button class="dev-action" data-dev="level-up">跳升下一等級</button>
+          <button class="dev-action dev-highlight" data-dev="jump-lv5">直達 Lv.5 嘉年華</button>
+          <button class="dev-action dev-highlight" data-dev="fireworks">預覽煙花慶典</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Reusable Liquid Glass Modal Overlay -->
+    <div class="modal-overlay hidden" id="modal-overlay" role="dialog" aria-modal="true">
+      <div class="modal-card glass-card" id="modal-card">
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <span class="modal-icon" id="modal-icon"></span>
+            <div>
+              <h2 class="modal-title" id="modal-title">標題</h2>
+              <p class="modal-subtitle" id="modal-subtitle"></p>
+            </div>
+          </div>
+          <button class="modal-close" id="btn-modal-close" title="關閉視窗">
+            <span data-icon="close"></span>
+          </button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts (Classic defer order: 100% file:// & GitHub Pages compatible) -->
+  <script defer src="./assets/buildings/manifest.js"></script>
+  <script defer src="./data/game-data.js"></script>
+  <script defer src="./js/icons.js"></script>
+  <script defer src="./js/assets.js"></script>
+  <script defer src="./js/state.js"></script>
+  <script defer src="./js/audio.js"></script>
+  <script defer src="./js/juice.js"></script>
+  <script defer src="./js/vip-event.js"></script>
+  <script defer src="./js/simulation.js"></script>
+  <script defer src="./js/renderer.js"></script>
+  <script defer src="./js/input.js"></script>
+  <script defer src="./js/splash.js"></script>
+  <script defer src="./js/ftue.js"></script>
+  <script defer src="./js/ui.js"></script>
+  <script defer src="./js/storage.js"></script>
+  <script defer src="./js/dev.js"></script>
+  <script defer src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,423 @@
+(function (global) {
+  'use strict';
+
+  const EGV = (global.EGV = global.EGV || {});
+
+  const interaction = {
+    mode: 'normal', // 'normal' | 'edit' | 'place'
+    placingType: null,
+    movingBuilding: null,
+    previewTile: null,
+    pendingConfirm: false,
+    hoveredZone: null,
+  };
+
+  let canvas = null;
+  let getState = null;
+  let callbacks = {};
+
+  // Unified multi-pointer tracking (Mouse + Touch + Pinch-to-Zoom)
+  const activePointers = new Map();
+  let primaryPointerId = null;
+  let pointerKind = null; // 'pan' | 'farm-sweep' | 'pinch'
+  let startX = 0;
+  let startY = 0;
+  let lastX = 0;
+  let lastY = 0;
+  let dragged = false;
+  let lastPinchDist = 0;
+  let lastPinchMid = null;
+  let sweptPlots = {};
+  let sweepActionMode = null;
+
+  function init(canvasEl, stateGetter, cbs) {
+    canvas = canvasEl;
+    getState = stateGetter;
+    callbacks = cbs || {};
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    global.addEventListener('pointermove', onPointerMove);
+    global.addEventListener('pointerup', onPointerUp);
+    global.addEventListener('pointercancel', onPointerUp);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+
+    // Prevent iOS Safari native pinch/scroll interference on canvas
+    canvas.addEventListener('touchstart', preventNativeTouch, { passive: false });
+    canvas.addEventListener('touchmove', preventNativeTouch, { passive: false });
+    canvas.addEventListener('gesturestart', preventNativeTouch, { passive: false });
+  }
+
+  function preventNativeTouch(e) {
+    if (e.cancelable) e.preventDefault();
+  }
+
+  function setMode(mode, payload) {
+    interaction.mode = mode;
+    interaction.placingType = mode === 'place' ? payload : null;
+    interaction.movingBuilding = null;
+    interaction.previewTile = null;
+    interaction.pendingConfirm = false;
+    canvas.classList.toggle('brush-mode', mode === 'place' || mode === 'edit');
+    if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+  }
+
+  function getCanvasCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function getTwoPointers() {
+    const arr = Array.from(activePointers.values());
+    return arr.length >= 2 ? [arr[0], arr[1]] : null;
+  }
+
+  function hitTestCircle(list, x, y) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const h = list[i];
+      if (Math.hypot(x - h.x, y - h.y) <= h.r) return h;
+    }
+    return null;
+  }
+
+  function onPointerDown(e) {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const state = getState();
+    const pt = getCanvasCoords(e);
+    activePointers.set(e.pointerId, { x: pt.x, y: pt.y, type: e.pointerType });
+
+    // Entering two-finger Pinch-to-Zoom gesture on mobile touch
+    if (activePointers.size === 2) {
+      const pair = getTwoPointers();
+      pointerKind = 'pinch';
+      dragged = true;
+      lastPinchDist = Math.hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y) || 1;
+      lastPinchMid = {
+        x: (pair[0].x + pair[1].x) * 0.5,
+        y: (pair[0].y + pair[1].y) * 0.5,
+      };
+      canvas.classList.remove('dragging');
+      return;
+    }
+
+    if (activePointers.size > 2) return;
+
+    primaryPointerId = e.pointerId;
+    startX = lastX = pt.x;
+    startY = lastY = pt.y;
+    dragged = false;
+    sweptPlots = {};
+    sweepActionMode = null;
+
+    const tile = EGV.RENDERER.screenToGrid(pt.x, pt.y);
+    if (e.pointerType === 'mouse') {
+      interaction.previewTile = tile;
+    }
+
+    // Pressing directly on a farmland plot starts the swipe-sweep harvest/sow brush (Mouse & Touch!)
+    if (interaction.mode === 'normal') {
+      const b = EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
+      if (b && b.typeId === 'farmland') {
+        pointerKind = 'farm-sweep';
+        const res = EGV.SIM.interactFarmland(state, b);
+        sweptPlots[b.uid] = true;
+        if (res === 'harvested') sweepActionMode = 'harvest-only';
+        return;
+      }
+    }
+
+    pointerKind = 'pan';
+    canvas.classList.add('dragging');
+  }
+
+  function onPointerMove(e) {
+    const state = getState();
+    const pt = getCanvasCoords(e);
+
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { x: pt.x, y: pt.y, type: e.pointerType });
+    }
+
+    // Desktop hover preview & locked fog-zone hover tooltip
+    if (e.pointerType === 'mouse' && activePointers.size === 0) {
+      const hoverTile = EGV.RENDERER.screenToGrid(pt.x, pt.y);
+      interaction.previewTile = hoverTile;
+      interaction.pendingConfirm = false;
+      if (
+        hoverTile.gx >= 0 &&
+        hoverTile.gx < EGV.DATA.GRID_SIZE &&
+        hoverTile.gy >= 4 &&
+        hoverTile.gy < EGV.DATA.GRID_SIZE &&
+        !EGV.STATE.isTileUnlocked(state, hoverTile.gx, hoverTile.gy)
+      ) {
+        interaction.hoveredZone = EGV.STATE.getZoneAt(hoverTile.gx, hoverTile.gy);
+      } else {
+        interaction.hoveredZone = null;
+      }
+      return;
+    }
+
+    if (activePointers.size === 0) return;
+
+    // Two-finger Pinch-to-Zoom + midpoint pan
+    if (pointerKind === 'pinch' && activePointers.size >= 2) {
+      const pair = getTwoPointers();
+      const dist = Math.hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y) || 1;
+      const mid = {
+        x: (pair[0].x + pair[1].x) * 0.5,
+        y: (pair[0].y + pair[1].y) * 0.5,
+      };
+      const cam = EGV.RENDERER.camera;
+      if (lastPinchDist > 0) {
+        const scale = dist / lastPinchDist;
+        cam.zoom = Math.min(cam.maxZoom, Math.max(cam.minZoom, cam.zoom * scale));
+      }
+      if (lastPinchMid) {
+        cam.x += (mid.x - lastPinchMid.x) / cam.zoom;
+        cam.y += (mid.y - lastPinchMid.y) / cam.zoom;
+      }
+      lastPinchDist = dist;
+      lastPinchMid = mid;
+      return;
+    }
+
+    if (e.pointerId !== primaryPointerId) return;
+
+    const moveDist = Math.hypot(pt.x - startX, pt.y - startY);
+    if (moveDist > 8) dragged = true;
+
+    if (pointerKind === 'farm-sweep') {
+      const tile = EGV.RENDERER.screenToGrid(pt.x, pt.y);
+      const b = EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
+      if (b && b.typeId === 'farmland' && !sweptPlots[b.uid]) {
+        const res = EGV.SIM.interactFarmland(state, b, sweepActionMode);
+        if (res) {
+          sweptPlots[b.uid] = true;
+        }
+      }
+      return;
+    }
+
+    if (pointerKind === 'pan') {
+      EGV.RENDERER.cancelPan();
+      const dx = pt.x - lastX;
+      const dy = pt.y - lastY;
+      EGV.RENDERER.camera.x += dx / EGV.RENDERER.camera.zoom;
+      EGV.RENDERER.camera.y += dy / EGV.RENDERER.camera.zoom;
+      lastX = pt.x;
+      lastY = pt.y;
+    }
+  }
+
+  function onPointerUp(e) {
+    if (!activePointers.has(e.pointerId)) return;
+    const info = activePointers.get(e.pointerId);
+    activePointers.delete(e.pointerId);
+
+    if (activePointers.size === 1 && pointerKind === 'pinch') {
+      // Gracefully hand off remaining finger to pan without sudden jump
+      const remEntry = Array.from(activePointers.entries())[0];
+      primaryPointerId = remEntry[0];
+      lastX = remEntry[1].x;
+      lastY = remEntry[1].y;
+      pointerKind = 'pan';
+      dragged = true;
+      return;
+    }
+
+    if (activePointers.size > 0) return;
+
+    canvas.classList.remove('dragging');
+    const pt = getCanvasCoords(e);
+    const wasSweep = pointerKind === 'farm-sweep';
+    const wasPinch = pointerKind === 'pinch';
+    pointerKind = null;
+    primaryPointerId = null;
+
+    if (dragged || wasSweep || wasPinch) return;
+
+    handleTap(pt.x, pt.y, (info && info.type) || e.pointerType || 'mouse');
+  }
+
+  function confirmPending() {
+    if (!interaction.previewTile) return false;
+    const state = getState();
+    const tile = interaction.previewTile;
+
+    if (interaction.mode === 'place' && interaction.placingType) {
+      const placed = EGV.SIM.placeNewBuilding(state, interaction.placingType, tile.gx, tile.gy);
+      if (placed) {
+        interaction.pendingConfirm = false;
+        const continuous =
+          interaction.placingType === 'cobblestone-path' ||
+          interaction.placingType === 'tea-hedge' ||
+          interaction.placingType === 'farmland';
+        if (!continuous) {
+          setMode('normal');
+        } else {
+          interaction.previewTile = null;
+          if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+        }
+        return true;
+      }
+      return false;
+    }
+
+    if (interaction.mode === 'edit' && interaction.movingBuilding) {
+      const moved = EGV.SIM.moveBuilding(state, interaction.movingBuilding.uid, tile.gx, tile.gy);
+      if (moved) {
+        interaction.movingBuilding = null;
+        interaction.previewTile = null;
+        interaction.pendingConfirm = false;
+        if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
+  function handleTap(x, y, pointerType) {
+    const state = getState();
+    const tile = EGV.RENDERER.screenToGrid(x, y);
+    const isTouch = pointerType !== 'mouse';
+
+    // 1. Place new building mode
+    if (interaction.mode === 'place' && interaction.placingType) {
+      if (isTouch) {
+        // Touch 2-step: 1st tap previews & shows Confirm button; 2nd tap on same tile confirms immediately
+        const sameTile =
+          interaction.pendingConfirm &&
+          interaction.previewTile &&
+          interaction.previewTile.gx === tile.gx &&
+          interaction.previewTile.gy === tile.gy;
+        if (sameTile) {
+          confirmPending();
+        } else {
+          interaction.previewTile = tile;
+          interaction.pendingConfirm = true;
+          if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+        }
+        return;
+      }
+      interaction.previewTile = tile;
+      confirmPending();
+      return;
+    }
+
+    // 2. Edit Mode (select building to pick up, tap destination to preview/confirm)
+    if (interaction.mode === 'edit') {
+      if (interaction.movingBuilding) {
+        if (isTouch) {
+          const sameTile =
+            interaction.pendingConfirm &&
+            interaction.previewTile &&
+            interaction.previewTile.gx === tile.gx &&
+            interaction.previewTile.gy === tile.gy;
+          if (sameTile) {
+            confirmPending();
+          } else {
+            interaction.previewTile = tile;
+            interaction.pendingConfirm = true;
+            if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+          }
+          return;
+        }
+        interaction.previewTile = tile;
+        confirmPending();
+        return;
+      }
+      const b = EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
+      if (b) {
+        interaction.movingBuilding = b;
+        interaction.previewTile = null;
+        interaction.pendingConfirm = false;
+        if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+      }
+      return;
+    }
+
+    // 3. Normal mode: prioritize floating interactive bubbles & landmarks
+    const hits = EGV.RENDERER.hitRegions;
+
+    const readyBubble = hitTestCircle(hits.bubbles, x, y);
+    if (readyBubble) {
+      EGV.SIM.collectWorkshopReady(state, readyBubble.uid);
+      return;
+    }
+
+    const villagerBubble = hitTestCircle(hits.villagers, x, y);
+    if (villagerBubble) {
+      EGV.SIM.tapVillagerBubble(state, villagerBubble.villager);
+      return;
+    }
+
+    if (hits.vipBalloon && Math.hypot(x - hits.vipBalloon.x, y - hits.vipBalloon.y) <= hits.vipBalloon.r) {
+      if (callbacks.onOpenVip) callbacks.onOpenVip();
+      return;
+    }
+
+    if (hits.trainStation && Math.hypot(x - hits.trainStation.x, y - hits.trainStation.y) <= hits.trainStation.r) {
+      if (callbacks.onOpenTrain) callbacks.onOpenTrain();
+      return;
+    }
+
+    if (hits.truckDepot && Math.hypot(x - hits.truckDepot.x, y - hits.truckDepot.y) <= hits.truckDepot.r) {
+      if (callbacks.onOpenTruck) callbacks.onOpenTruck();
+      return;
+    }
+
+    const zoneHit = hitTestCircle(hits.zones, x, y);
+    if (zoneHit) {
+      if (callbacks.onOpenZone) callbacks.onOpenZone(zoneHit.zone);
+      return;
+    }
+
+    // Check locked tile directly
+    if (tile.gx >= 0 && tile.gx < EGV.DATA.GRID_SIZE && tile.gy >= 4 && tile.gy < EGV.DATA.GRID_SIZE) {
+      if (!EGV.STATE.isTileUnlocked(state, tile.gx, tile.gy)) {
+        const z = EGV.STATE.getZoneAt(tile.gx, tile.gy);
+        if (z && callbacks.onOpenZone) {
+          callbacks.onOpenZone(z);
+          return;
+        }
+      }
+    }
+
+    // Click on building (workshop opens crafting modal)
+    const building = EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
+    if (building) {
+      const def = EGV.DATA.BUILDINGS[building.typeId];
+      if (def && def.category === 'workshop') {
+        if (callbacks.onOpenWorkshop) callbacks.onOpenWorkshop(building);
+        return;
+      }
+      if (building.typeId === 'farmland') {
+        EGV.SIM.interactFarmland(state, building);
+        return;
+      }
+      if (def && callbacks.onBuildingInfo) {
+        callbacks.onBuildingInfo(def);
+      }
+    }
+  }
+
+  function onWheel(e) {
+    e.preventDefault();
+    const cam = EGV.RENDERER.camera;
+    const factor = e.deltaY < 0 ? 1.1 : 0.91;
+    cam.zoom = Math.min(cam.maxZoom, Math.max(cam.minZoom, cam.zoom * factor));
+  }
+
+  function zoomBy(factor) {
+    const cam = EGV.RENDERER.camera;
+    cam.zoom = Math.min(cam.maxZoom, Math.max(cam.minZoom, cam.zoom * factor));
+  }
+
+  EGV.INPUT = {
+    interaction: interaction,
+    init: init,
+    setMode: setMode,
+    confirmPending: confirmPending,
+    zoomBy: zoomBy,
+  };
+})(window);

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="bg" cx="45%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#FFFDF7"/>
+      <stop offset="100%" stop-color="#EFE4CE"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#bg)"/>
+  <!-- Shoulders & Sage Tweed Waistcoat -->
+  <path d="M22 128 C24 96 42 88 64 88 C86 88 104 96 106 128 Z" fill="#63806B"/>
+  <path d="M46 89 L64 114 L82 89 Z" fill="#FAF6ED"/>
+  <!-- Bow Tie -->
+  <path d="M53 95 L64 100 L53 105 Z M75 95 L64 100 L75 105 Z" fill="#C87D65"/>
+  <circle cx="64" cy="100" r="3.2" fill="#A55E49"/>
+  <!-- Neck & Warm Face -->
+  <rect x="56" y="76" width="16" height="16" rx="6" fill="#F0D0B6"/>
+  <ellipse cx="64" cy="57" rx="23" ry="26" fill="#F5D9C2"/>
+  <!-- Silver Hair & Sideburns -->
+  <path d="M40 54 C39 33 50 24 64 24 C78 24 89 33 88 54 C84 42 75 36 64 36 C53 36 44 42 40 54 Z" fill="#D9DADF"/>
+  <!-- Gold Round Spectacles -->
+  <circle cx="54" cy="56" r="7.5" fill="rgba(255,255,255,0.35)" stroke="#C89F31" stroke-width="2"/>
+  <circle cx="74" cy="56" r="7.5" fill="rgba(255,255,255,0.35)" stroke="#C89F31" stroke-width="2"/>
+  <line x1="61.5" y1="56" x2="66.5" y2="56" stroke="#C89F31" stroke-width="2"/>
+  <!-- Kindly Eyes -->
+  <circle cx="54" cy="56" r="2.2" fill="#3A3530"/>
+  <circle cx="74" cy="56" r="2.2" fill="#3A3530"/>
+  <!-- Warm Rosy Cheeks -->
+  <ellipse cx="47" cy="64" rx="4" ry="2.2" fill="#E4A79A" opacity="0.5"/>
+  <ellipse cx="81" cy="64" rx="4" ry="2.2" fill="#E4A79A" opacity="0.5"/>
+  <!-- Silver Handlebar Mustache & Smile -->
+  <path d="M50 68 C55 63 62 65 64 68 C66 65 73 63 78 68 C73 72 67 72 64 70 C61 72 55 72 50 68 Z" fill="#E2E3E7"/>
+  <path d="M58 73 Q64 77 70 73" fill="none" stroke="#9C6B57" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Earl Grey Porcelain Teacup Accent -->
+  <path d="M84 104 H106 V113 C106 119 101 122 95 122 C89 122 84 119 84 113 Z" fill="#FAF8F5" stroke="#66CCCC" stroke-width="2"/>
+  <path d="M106 107 C111 107 111 115 106 115" fill="none" stroke="#66CCCC" stroke-width="2"/>
+</svg>
