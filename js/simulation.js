@@ -270,6 +270,9 @@
         b.growElapsed = 0;
         EGV.AUDIO.playHarvest();
         addFloating(state, b.gx + 0.5, b.gy + 0.2, '+1 ' + crop.shortName, '#587660');
+        if (EGV.RENDERER && EGV.RENDERER.triggerCropHarvestAnim) {
+          EGV.RENDERER.triggerCropHarvestAnim(b.gx, b.gy, crop.id);
+        }
         if (EGV.JUICE) {
           EGV.JUICE.triggerBuildingPop(b);
           EGV.JUICE.spawnBurst(b.gx + 0.5, b.gy + 0.5, [crop.color, '#D4AF37', '#FAF8F5'], 9);
@@ -597,8 +600,9 @@
     EGV.AUDIO.playCraftDone();
     const zcx = (zone.minX + zone.maxX + 1) * 0.5;
     const zcy = (zone.minY + zone.maxY + 1) * 0.5;
-    addFloating(state, zcx, zcy, '迷霧驅散！', '#3FA6A6');
+    addFloating(state, zcx, zcy, '新地開墾完成！', '#3FA6A6');
     if (EGV.JUICE) {
+      EGV.JUICE.spawnBurst(zcx, zcy, ['#7A9A82', '#D4AF37', '#F2C6CE', '#FAF8F5'], 18);
       EGV.JUICE.spawnCloudDisperse(zcx, zcy);
     }
     notify('已解鎖「' + zone.name + '」新地皮，可自由規劃擴建！', 'accent');
@@ -692,6 +696,38 @@
     b.gy = gy;
     EGV.AUDIO.playPlace();
     if (EGV.JUICE) EGV.JUICE.triggerBuildingPop(b);
+    emitChange();
+    return true;
+  }
+
+  function rotateBuilding(state, uid) {
+    const b = state.buildings.find(function (x) { return x.uid === uid; });
+    if (!b) return false;
+    b.flipped = !b.flipped;
+    EGV.AUDIO.playPop();
+    if (EGV.JUICE) EGV.JUICE.triggerBuildingPop(b);
+    const def = EGV.DATA.BUILDINGS[b.typeId];
+    notify((def ? def.name : '建築') + ' 已 90° 轉向（門面朝' + (b.flipped ? '右' : '左') + '）。', 'accent');
+    emitChange();
+    return true;
+  }
+
+  function moveBuildingsBatch(state, uids, targetGx, targetGy) {
+    if (!Array.isArray(uids) || !uids.length) return false;
+    const selected = state.buildings.filter(function (b) { return uids.indexOf(b.uid) !== -1; });
+    if (!selected.length) return false;
+    if (!EGV.STATE.canPlaceBatch(state, selected, targetGx, targetGy)) {
+      notify('批次目標區域有建築阻擋或超出可建造範圍！', 'warn');
+      return false;
+    }
+    const anchor = EGV.STATE.getBatchAnchor(selected);
+    selected.forEach(function (b) {
+      b.gx = targetGx + (b.gx - anchor.gx);
+      b.gy = targetGy + (b.gy - anchor.gy);
+      if (EGV.JUICE) EGV.JUICE.triggerBuildingPop(b);
+    });
+    EGV.AUDIO.playPlace();
+    notify('已整批搬移 ' + selected.length + ' 項物件！', 'accent');
     emitChange();
     return true;
   }
@@ -961,6 +997,8 @@
     buyCropSeed: buyCropSeed,
     placeNewBuilding: placeNewBuilding,
     moveBuilding: moveBuilding,
+    rotateBuilding: rotateBuilding,
+    moveBuildingsBatch: moveBuildingsBatch,
     removeBuilding: removeBuilding,
     removeDecor: removeBuilding,
     tapVillagerBubble: tapVillagerBubble,

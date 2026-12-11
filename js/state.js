@@ -100,37 +100,53 @@
       return b;
     }
 
-    // Core starter workshops & cottage
+    // ── Zoned British Countryside Starter Layout inside 12x12 clearing (4..14, 4..15; River at gx=15) ──
+    // 1. Northwest Residential Quarter (gx 4..8, gy 4..8): red-brick cottage + garden blossom tree
     addInit('red-brick-cottage', 5, 5);
-    addInit('tea-workshop', 9, 5);
+    addInit('blossom-tree', 7, 5);
+
+    // 2. East Riverfront Artisan & Workshop Zone (gx 10..14, gy 4..8): tea workshop + lakeside watermill
+    addInit('tea-workshop', 10, 5);
     addInit('watermill', 13, 6);
 
-    // Cobblestone promenade connecting cottage, tea workshop, mill & bridge
+    // 3. Classic Cross Cobblestone Promenade & Central Civic Plaza Anchor
+    //    - North-South Spine (gx=9, gy=5..13) separates West (Residential/Farm) from East (Workshops/Plaza)
+    //    - East-West Bridge Boulevard (gy=9, gx=6..14 + bridge apron [14,10]) leads straight onto 3D river bridge
+    //    - Central Plaza reserved green at (10..11, 11..12) for future Fountain / Clock Tower / Library / Tearoom
     const pathCoords = [
-      [7, 6], [8, 6], [8, 7], [8, 8], [9, 8], [10, 8], [11, 8], [12, 8],
-      [13, 8], [14, 8], [14, 9], [14, 10], [8, 9], [9, 9], [10, 9],
+      // Cottage entry link -> N-S spine
+      [7, 6], [8, 6],
+      // North-South Promenade
+      [9, 5], [9, 6], [9, 7], [9, 8], [9, 9], [9, 10], [9, 11], [9, 12], [9, 13],
+      // East-West Boulevard straight to the 1x1 3D stone-and-oak river bridge (gx=15, gy=9)
+      [6, 9], [7, 9], [8, 9], [10, 9], [11, 9], [12, 9], [13, 9], [14, 9],
+      // Central Plaza corner
+      [10, 10],
     ];
     pathCoords.forEach(function (p) {
       addInit('cobblestone-path', p[0], p[1]);
     });
 
-    // Botanical accents
-    addInit('blossom-tree', 7, 5);
-    addInit('blossom-tree', 12, 5);
-    addInit('blossom-tree', 12, 11);
-    addInit('tea-hedge', 4, 10);
-    addInit('tea-hedge', 4, 11);
+    // Central Civic Plaza centerpiece: Victorian Garden Tearoom right beside the cross promenade!
+    addInit('garden-tearoom', 10, 11);
 
-    // 8 initial farmland plots — 4 already ripe so player can swipe-harvest immediately!
+    // Botanical zone framers (blossom trees + hydrangea hedge border for agriculture)
+    addInit('blossom-tree', 5, 9);
+    addInit('blossom-tree', 13, 12);
+    addInit('tea-hedge', 4, 11);
+    addInit('tea-hedge', 4, 12);
+
+    // 4. Southwest Agricultural Plantation Zone (gx 4..8, gy 10..15): neat 4x2 starter farmland block
+    //    4 already ripe so player can swipe-harvest immediately!
     const farmCoords = [
-      [5, 10, 'assam-tea', 12],
-      [6, 10, 'assam-tea', 12],
-      [7, 10, 'golden-wheat', 20],
-      [8, 10, 'golden-wheat', 20],
-      [5, 11, 'golden-wheat', 10],
-      [6, 11, 'assam-tea', 6],
-      [7, 11, null, 0],
-      [8, 11, null, 0],
+      [5, 11, 'assam-tea', 12],
+      [6, 11, 'assam-tea', 12],
+      [7, 11, 'golden-wheat', 20],
+      [8, 11, 'golden-wheat', 20],
+      [5, 12, 'golden-wheat', 10],
+      [6, 12, 'assam-tea', 6],
+      [7, 12, null, 0],
+      [8, 12, null, 0],
     ];
     farmCoords.forEach(function (f) {
       addInit('farmland', f[0], f[1], {
@@ -198,9 +214,12 @@
 
   function getBuildingAt(state, gx, gy, ignoreUid) {
     const list = state.buildings;
+    const isArr = Array.isArray(ignoreUid);
     for (let i = list.length - 1; i >= 0; i--) {
       const b = list[i];
-      if (ignoreUid && b.uid === ignoreUid) continue;
+      if (ignoreUid) {
+        if (isArr ? ignoreUid.indexOf(b.uid) !== -1 : b.uid === ignoreUid) continue;
+      }
       const def = EGV.DATA.BUILDINGS[b.typeId];
       const size = def ? def.size : 1;
       if (gx >= b.gx && gx < b.gx + size && gy >= b.gy && gy < b.gy + size) {
@@ -208,6 +227,31 @@
       }
     }
     return null;
+  }
+
+  function getBatchAnchor(buildings) {
+    let minX = Infinity;
+    let minY = Infinity;
+    for (let i = 0; i < buildings.length; i++) {
+      if (buildings[i].gx < minX) minX = buildings[i].gx;
+      if (buildings[i].gy < minY) minY = buildings[i].gy;
+    }
+    return { gx: minX, gy: minY };
+  }
+
+  function canPlaceBatch(state, buildings, targetGx, targetGy) {
+    if (!buildings || !buildings.length) return false;
+    const anchor = getBatchAnchor(buildings);
+    const ignoreUids = buildings.map(function (b) { return b.uid; });
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
+      const nx = targetGx + (b.gx - anchor.gx);
+      const ny = targetGy + (b.gy - anchor.gy);
+      if (!canPlaceBuilding(state, b.typeId, nx, ny, ignoreUids)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   function canPlaceBuilding(state, typeId, gx, gy, ignoreUid) {
@@ -370,6 +414,8 @@
     isTileUnlocked: isTileUnlocked,
     getBuildingAt: getBuildingAt,
     canPlaceBuilding: canPlaceBuilding,
+    getBatchAnchor: getBatchAnchor,
+    canPlaceBatch: canPlaceBatch,
     getSiloUsed: getSiloUsed,
     getSiloCapacity: getSiloCapacity,
     getBarnUsed: getBarnUsed,

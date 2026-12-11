@@ -28,7 +28,7 @@
   const GRID_SIZE = 20;
   const INITIAL_BOUNDS = { minX: 4, maxX: 15, minY: 4, maxY: 15 };
   const RIVER_X = 15;
-  const BRIDGE_YS = [9, 10];
+  const BRIDGE_YS = [9];
 
   const CROPS = {
     'assam-tea': {

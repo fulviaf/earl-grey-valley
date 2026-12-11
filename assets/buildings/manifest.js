@@ -15,14 +15,16 @@ window.EGV_BUILDING_ASSETS = {
   'victorian-conservatory': true,
   'train-station': true,
   'stone-fountain': true,
-  // 'truck-depot': true,
+  'truck-depot': true,
+  'garden-tearoom': true,
 };
 
 window.EGV_TERRAIN_ASSETS = {
   'grass-tile': true,
   'cobblestone-tile': true,
   'river-tile': true,
-  'cloud-mist': true,
+  'stone-bridge': true,
+  'farmland-tile': true,
 };
 
 window.EGV_CHARACTER_ASSETS = {
@@ -31,21 +33,28 @@ window.EGV_CHARACTER_ASSETS = {
 };
 
 window.EGV_TRAIN_ASSETS = {
-  // 'steam-locomotive': true,
-  // 'train-carriage': true,
-  // 'train-carriage-loaded': true,
+  'steam-locomotive': true,
+  'train-carriage': true,
+  'train-carriage-loaded': true,
 };
 
 window.EGV_NATURE_ASSETS = {
-  // 'pine-tree': true,
-  // 'blossom-tree': true,
-  // 'hydrangea-bush': true,
+  'pine-tree': true,
+  'blossom-tree': true,
+  'hydrangea-bush': true,
 };
 
 window.EGV_CROP_ASSETS = {
-  // 'assam-tea': true,
-  // 'golden-wheat': true,
-  // 'bergamot': true,
-  // 'wild-strawberry': true,
-  // 'lavender-chamomile': true,
+  'assam-tea': true,
+  'golden-wheat': true,
+  'bergamot': true,
+  'wild-strawberry': true,
+  'lavender-chamomile': true,
+};
+
+// 預留製成品 3D 圖示槽位（未來放入 ./assets/products/<id>.png 並設為 true 即自動於工坊、商店與收成氣泡生效）
+window.EGV_PRODUCT_ASSETS = {
+  // 'fine-flour': true,
+  // 'black-tea-blend': true,
+  // 'earl-grey-tin': true,
 };

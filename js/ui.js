@@ -7,9 +7,11 @@
   let replaceState = null;
   let activeModal = null; // { kind, data }
   let buildTab = 'workshop';
+  let shopTab = 'seeds';
   let trainTab = 'regular';
   let villagerHideTimer = null;
   let activeSourceHint = null; // { itemId }
+  let activeCraftingGoal = null; // { itemId, sourceLabel, neededQty }
   let lastStorageWarnAt = 0;
 
   const els = {};
@@ -32,7 +34,12 @@
     els.weatherText = document.getElementById('hud-weather-text');
     els.audioBtn = document.getElementById('btn-audio');
     els.audioIcon = document.getElementById('audio-icon-slot');
+    els.cropBarWrap = document.getElementById('crop-bar-wrap');
+    els.cropToggleBtn = document.getElementById('btn-crop-toggle');
     els.cropBar = document.getElementById('crop-bar');
+    if (els.cropBarWrap && global.innerWidth <= 768) {
+      els.cropBarWrap.classList.add('collapsed');
+    }
     els.modeBanner = document.getElementById('mode-banner');
     els.modeBannerText = document.getElementById('mode-banner-text');
     els.modeBannerActions = document.getElementById('mode-banner-actions');
@@ -72,12 +79,26 @@
     document.getElementById('btn-level-pill').addEventListener('click', function () {
       openModal('milestone');
     });
-    document.getElementById('btn-open-milestone').addEventListener('click', function () {
-      openModal('milestone');
-    });
+    const openMilestoneBtn = document.getElementById('btn-open-milestone');
+    if (openMilestoneBtn) {
+      openMilestoneBtn.addEventListener('click', function () {
+        openModal('milestone');
+      });
+    }
     document.getElementById('btn-open-build').addEventListener('click', function () {
       openModal('build');
     });
+    const openShopBtn = document.getElementById('btn-open-shop');
+    if (openShopBtn) {
+      openShopBtn.addEventListener('click', function () {
+        openModal('shop');
+      });
+    }
+    if (els.cropToggleBtn && els.cropBarWrap) {
+      els.cropToggleBtn.addEventListener('click', function () {
+        els.cropBarWrap.classList.toggle('collapsed');
+      });
+    }
     document.getElementById('btn-open-truck').addEventListener('click', function () {
       openModal('truck');
     });
@@ -198,39 +219,98 @@
         EGV.INPUT.setMode('normal');
       });
     } else if (interaction.mode === 'edit') {
-      if (interaction.movingBuilding) {
-        const def = EGV.DATA.BUILDINGS[interaction.movingBuilding.typeId];
+      if (interaction.multiSelect) {
+        const count = interaction.selectedUids.length;
+        const state = getState();
+        const selectedObjs = state.buildings.filter(function (b) {
+          return interaction.selectedUids.indexOf(b.uid) !== -1;
+        });
+        const batchValid =
+          interaction.batchMoving &&
+          interaction.pendingConfirm &&
+          interaction.previewTile &&
+          EGV.STATE.canPlaceBatch(state, selectedObjs, interaction.previewTile.gx, interaction.previewTile.gy);
+
+        if (interaction.batchMoving && count > 0) {
+          els.modeBannerText.textContent = interaction.pendingConfirm
+            ? '已預覽整批 ' + count + ' 項落點（' + (batchValid ? '可整批搬移' : '部分格位阻擋') + '）'
+            : '批次搬移（' + count + ' 項）：點擊目標左上角草地即可整批搬移！';
+        } else {
+          els.modeBannerText.textContent = count > 0
+            ? '多選模式：已選取 ' + count + ' 項物件（繼續點選增減，或按「移動已選」）'
+            : '多選模式：連續點擊多個農田／建築／石板加入選取，或一鍵全選農田';
+        }
+
+        els.modeBannerActions.innerHTML =
+          (interaction.batchMoving && interaction.pendingConfirm
+            ? '<button class="btn btn-sm btn-primary" id="btn-confirm-batch"' + (!batchValid ? ' disabled' : '') + '>確認整批搬移</button>'
+            : '') +
+          (!interaction.batchMoving && count > 0
+            ? '<button class="btn btn-sm btn-primary" id="btn-start-batch">移動已選 (' + count + ')</button>'
+            : '') +
+          '<button class="btn btn-sm" id="btn-select-all-farms">全選農田</button>' +
+          (count > 0 ? '<button class="btn btn-sm" id="btn-clear-sel">清空選取</button>' : '') +
+          '<button class="btn btn-sm" id="btn-exit-multi">返回單選</button>' +
+          '<button class="btn btn-sm btn-primary" id="btn-finish-edit">完成佈置</button>';
+
+        if (interaction.batchMoving && interaction.pendingConfirm) {
+          document.getElementById('btn-confirm-batch').addEventListener('click', function () {
+            EGV.INPUT.confirmPending();
+          });
+        }
+        const startBatchBtn = document.getElementById('btn-start-batch');
+        if (startBatchBtn) {
+          startBatchBtn.addEventListener('click', function () { EGV.INPUT.startBatchMove(); });
+        }
+        document.getElementById('btn-select-all-farms').addEventListener('click', function () {
+          EGV.INPUT.selectAllOfType('farmland');
+        });
+        const clearBtn = document.getElementById('btn-clear-sel');
+        if (clearBtn) {
+          clearBtn.addEventListener('click', function () { EGV.INPUT.clearSelection(); });
+        }
+        document.getElementById('btn-exit-multi').addEventListener('click', function () {
+          EGV.INPUT.toggleMultiSelect();
+        });
+        document.getElementById('btn-finish-edit').addEventListener('click', function () {
+          EGV.INPUT.setMode('normal');
+        });
+      } else if (interaction.movingBuilding) {
+        const mb = interaction.movingBuilding;
+        const def = EGV.DATA.BUILDINGS[mb.typeId];
         const refund = def ? Math.max(5, Math.round(def.cost * 0.5)) : 10;
         const valid =
           interaction.pendingConfirm &&
           interaction.previewTile &&
-          EGV.STATE.canPlaceBuilding(
-            getState(),
-            interaction.movingBuilding.typeId,
-            interaction.previewTile.gx,
-            interaction.previewTile.gy,
-            interaction.movingBuilding.uid
-          );
+          EGV.STATE.canPlaceBuilding(getState(), mb.typeId, interaction.previewTile.gx, interaction.previewTile.gy, mb.uid);
 
         els.modeBannerText.textContent = interaction.pendingConfirm
           ? '已預覽「' + (def ? def.name : '') + '」新位置（' + (valid ? '可搬移' : '此處阻擋') + '）'
-          : '自由佈置：已選取「' + (def ? def.name : '') + '」，點擊空地搬移或點此拆除';
+          : '自由佈置：已選取「' + (def ? def.name : '') + '」，點擊空地搬移、90° 轉向或拆除';
 
         els.modeBannerActions.innerHTML =
           (interaction.pendingConfirm
             ? '<button class="btn btn-sm btn-primary" id="btn-confirm-move"' + (!valid ? ' disabled' : '') + '>確認搬移</button>'
             : '') +
+          '<button class="btn btn-sm btn-gold" id="btn-rotate-moving">' + EGV.ICONS.get('rotate') + '90° 轉向</button>' +
+          '<button class="btn btn-sm" id="btn-select-same">全選同類</button>' +
           '<button class="btn btn-sm btn-danger" id="btn-del-moving">拆除 (+' + refund + ' 幣)</button>' +
-          '<button class="btn btn-sm" id="btn-deselect-moving">取消選取</button>' +
-          '<button class="btn btn-sm btn-primary" id="btn-finish-edit">完成佈置</button>';
+          '<button class="btn btn-sm" id="btn-deselect-moving">取消</button>' +
+          '<button class="btn btn-sm btn-primary" id="btn-finish-edit">完成</button>';
 
         if (interaction.pendingConfirm) {
           document.getElementById('btn-confirm-move').addEventListener('click', function () {
             EGV.INPUT.confirmPending();
           });
         }
+        document.getElementById('btn-rotate-moving').addEventListener('click', function () {
+          EGV.SIM.rotateBuilding(getState(), mb.uid);
+        });
+        document.getElementById('btn-select-same').addEventListener('click', function () {
+          EGV.INPUT.selectAllOfType(mb.typeId);
+        });
         document.getElementById('btn-del-moving').addEventListener('click', function () {
-          EGV.SIM.removeBuilding(getState(), interaction.movingBuilding.uid);
+          EGV.SIM.removeBuilding(getState(), mb.uid);
           interaction.movingBuilding = null;
           interaction.pendingConfirm = false;
           interaction.previewTile = null;
@@ -246,9 +326,17 @@
           EGV.INPUT.setMode('normal');
         });
       } else {
-        els.modeBannerText.textContent = '自由佈置模式（Edit Mode）：點擊地圖上任一建築、農田或裝飾進行搬移';
+        els.modeBannerText.textContent = '自由佈置模式：點擊建築進行搬移／90° 轉向，或切換多選整批移動農田';
         els.modeBannerActions.innerHTML =
+          '<button class="btn btn-sm" id="btn-toggle-multi">' + EGV.ICONS.get('multiselect') + '多選移動</button>' +
+          '<button class="btn btn-sm" id="btn-quick-farms">全選農田</button>' +
           '<button class="btn btn-sm btn-primary" id="btn-finish-edit">完成佈置</button>';
+        document.getElementById('btn-toggle-multi').addEventListener('click', function () {
+          EGV.INPUT.toggleMultiSelect();
+        });
+        document.getElementById('btn-quick-farms').addEventListener('click', function () {
+          EGV.INPUT.selectAllOfType('farmland');
+        });
         document.getElementById('btn-finish-edit').addEventListener('click', function () {
           EGV.INPUT.setMode('normal');
         });
@@ -292,8 +380,8 @@
           return;
         }
         if (!EGV.STATE.isCropUnlocked(st, cid)) {
-          buildTab = 'seeds';
-          openModal('build');
+          shopTab = 'seeds';
+          openModal('shop');
           showToast('請於「種子商店」購買「' + def.name + '」種子後即可永久免費播種！');
           return;
         }
@@ -360,7 +448,9 @@
 
     const showCarnivalHint = state.level >= 5 && !state.carnivalCompleted;
     els.milestoneDot.classList.toggle('hidden', !showCarnivalHint);
-    els.badgeMilestone.classList.toggle('hidden', !showCarnivalHint);
+    if (els.badgeMilestone) {
+      els.badgeMilestone.classList.toggle('hidden', !showCarnivalHint);
+    }
 
     renderCropBar();
     updateObjectiveTracker();
@@ -565,9 +655,59 @@
     );
   }
 
+  function renderCardThumb(kind, id, fallbackIconKey, altText) {
+    const url = EGV.ASSETS && EGV.ASSETS.getPreviewUrl ? EGV.ASSETS.getPreviewUrl(kind, id) : null;
+    if (url) {
+      return '<div class="card-thumb"><img src="' + url + '" alt="' + (altText || id) + '" loading="lazy" /></div>';
+    }
+    const iconHtml = EGV.ICONS.get(fallbackIconKey || id);
+    return (
+      '<div class="card-thumb card-thumb-fallback" title="預留貼圖位">' +
+      iconHtml +
+      '</div>'
+    );
+  }
+
+  function getActiveDemands(state) {
+    const map = {};
+    function addNeed(itemId, qty, src) {
+      if (!itemId || qty <= 0) return;
+      if (!map[itemId]) map[itemId] = { total: 0, sources: [] };
+      map[itemId].total += qty;
+      if (map[itemId].sources.indexOf(src) === -1) map[itemId].sources.push(src);
+    }
+    (state.truckOrders || []).forEach(function (ord) {
+      Object.keys(ord.items || {}).forEach(function (iid) {
+        addNeed(iid, ord.items[iid], '貨車');
+      });
+    });
+    if (state.train && state.train.crates) {
+      state.train.crates.forEach(function (c) {
+        if (!c.loaded) addNeed(c.itemId, c.qty, '火車');
+      });
+    }
+    if (state.level >= 5 && !state.carnivalCompleted && state.carnivalCrates) {
+      state.carnivalCrates.forEach(function (c) {
+        if (!c.loaded) addNeed(c.itemId, c.qty, '嘉年華');
+      });
+    }
+    if (state.vip && state.vip.active && state.vip.items) {
+      Object.keys(state.vip.items).forEach(function (iid) {
+        addNeed(iid, state.vip.items[iid], 'VIP');
+      });
+    }
+    return map;
+  }
+
   function jumpToItemSource(itemId) {
     const state = getState();
     const D = EGV.DATA;
+    const prevModalKind = activeModal ? activeModal.kind : null;
+    const sourceLabelMap = { truck: '貨車訂單', train: '蒸汽火車', vip: '皇家 VIP 委託', workshop: '工坊配方' };
+    const srcLabel = sourceLabelMap[prevModalKind] || '山谷訂單';
+    const demands = getActiveDemands(state);
+    const neededQty = demands[itemId] ? demands[itemId].total : 1;
+
     activeSourceHint = null;
 
     if (D.CROPS[itemId]) {
@@ -577,12 +717,13 @@
         return;
       }
       if (!EGV.STATE.isCropUnlocked(state, itemId)) {
-        buildTab = 'seeds';
-        openModal('build');
-        showToast('請先於【種子商店】購入「' + crop.name + '」種子！', 'accent');
+        shopTab = 'seeds';
+        openModal('shop');
+        showToast('請先於【山谷商店】購入「' + crop.name + '」種子！', 'accent');
         return;
       }
       state.selectedCrop = itemId;
+      if (els.cropBarWrap) els.cropBarWrap.classList.remove('collapsed');
       closeModal();
       const farm =
         state.buildings.find(function (b) { return b.typeId === 'farmland' && !b.cropId; }) ||
@@ -597,15 +738,21 @@
 
     if (D.PRODUCTS[itemId]) {
       const prod = D.PRODUCTS[itemId];
+      // Pin cross-page crafting reminder so player never forgets what they came to craft!
+      activeCraftingGoal = {
+        itemId: itemId,
+        sourceLabel: srcLabel,
+        neededQty: neededQty,
+      };
       const workshopInst = state.buildings.find(function (b) { return b.typeId === prod.workshop; });
       if (workshopInst) {
         EGV.RENDERER.panToGrid(workshopInst.gx + 1, workshopInst.gy + 1);
         openModal('workshop', workshopInst.uid);
-        showToast('已為您開啟【' + D.BUILDINGS[prod.workshop].name + '】！', 'accent');
+        showToast('已開啟【' + D.BUILDINGS[prod.workshop].name + '】並置頂標示「' + prod.name + '」！', 'accent');
       } else {
         buildTab = 'workshop';
         openModal('build');
-        showToast('尚未建造【' + D.BUILDINGS[prod.workshop].name + '】，可於建造商店興建。');
+        showToast('尚未建造【' + D.BUILDINGS[prod.workshop].name + '】，可於建造選單興建。');
       }
       return;
     }
@@ -653,6 +800,8 @@
       renderStorageModal(state);
     } else if (kind === 'build') {
       renderBuildModal(state);
+    } else if (kind === 'shop') {
+      renderShopModal(state);
     } else if (kind === 'zone') {
       renderZoneModal(state, activeModal.data);
     } else if (kind === 'milestone') {
@@ -723,6 +872,27 @@
     els.modalSubtitle.textContent = def.desc + '（目前排隊槽 ' + b.maxSlots + ' / 5 格）';
 
     let html = renderSourceHintBox(state);
+    const demands = getActiveDemands(state);
+
+    // Cross-page Active Crafting Goal Pin Banner (solves "forgot what I came here to craft"!)
+    if (activeCraftingGoal && def.recipes.indexOf(activeCraftingGoal.itemId) !== -1) {
+      const gProd = EGV.DATA.PRODUCTS[activeCraftingGoal.itemId];
+      const gStock = state.barn[activeCraftingGoal.itemId] || 0;
+      const gQueued = b.queue.filter(function (q) { return q.productId === activeCraftingGoal.itemId; }).length;
+      const gReady = b.readyItems.filter(function (pid) { return pid === activeCraftingGoal.itemId; }).length;
+      const gTotalHave = gStock + gQueued + gReady;
+      const gNeed = Math.max(1, activeCraftingGoal.neededQty || 1);
+      html +=
+        '<div class="goal-pin-bar">' +
+        '<div class="goal-pin-info">' +
+        EGV.ICONS.get(activeCraftingGoal.itemId) +
+        '<span>來自【' + activeCraftingGoal.sourceLabel + '】：需要 <strong>' + (gProd ? gProd.name : activeCraftingGoal.itemId) + '</strong> ×' + gNeed +
+        '（庫存 ' + gStock + (gQueued + gReady > 0 ? ' · 製作/待收 ' + (gQueued + gReady) : '') + '）' +
+        (gTotalHave >= gNeed ? ' ✓ 已排程達標！' : '') + '</span>' +
+        '</div>' +
+        '<button class="btn btn-sm" data-act="dismiss-goal">取消提示</button>' +
+        '</div>';
+    }
 
     // Ready items bar
     if (b.readyItems.length > 0) {
@@ -778,13 +948,31 @@
     }
     html += '</div></div>';
 
-    // Recipes
+    // Recipes (sort active crafting goal to top so player sees it immediately!)
+    const sortedRecipes = def.recipes.slice().sort(function (a, c) {
+      if (activeCraftingGoal && a === activeCraftingGoal.itemId) return -1;
+      if (activeCraftingGoal && c === activeCraftingGoal.itemId) return 1;
+      return 0;
+    });
     html += '<div class="card-grid-2">';
-    def.recipes.forEach(function (pid) {
+    sortedRecipes.forEach(function (pid) {
       const p = EGV.DATA.PRODUCTS[pid];
       const locked = p.unlockLevel > state.level;
       const enough = EGV.STATE.hasIngredients(state, p.ingredients);
       const stock = state.barn[pid] || 0;
+      const isGoal = activeCraftingGoal && activeCraftingGoal.itemId === pid;
+      const demand = demands[pid];
+      const queuedCount = b.queue.filter(function (q) { return q.productId === pid; }).length;
+      const readyCount = b.readyItems.filter(function (r) { return r === pid; }).length;
+
+      let demandBadge = '';
+      if (demand) {
+        const met = stock + queuedCount + readyCount >= demand.total;
+        demandBadge =
+          '<span class="demand-pill' + (met ? ' met' : '') + '">' +
+          demand.sources.join('/') + '需 ×' + demand.total + (met ? ' ✓' : '') +
+          '</span>';
+      }
 
       let ingHtml = '<div class="ingredient-list">';
       Object.keys(p.ingredients).forEach(function (iid) {
@@ -793,12 +981,18 @@
       ingHtml += '</div>';
 
       html +=
-        '<div class="sub-card">' +
+        '<div class="sub-card' + (isGoal ? ' goal-highlight' : '') + '">' +
+        '<div class="card-thumb-row">' +
+        renderCardThumb('product', pid, pid, p.name) +
+        '<div class="card-thumb-content">' +
         '<div class="sub-card-head">' +
-        '<div class="sub-card-title">' + EGV.ICONS.get(pid) + '<span>' + p.name + '</span></div>' +
+        '<div class="sub-card-title"><span>' + p.name + '</span></div>' +
         '<span class="tag tag-aqua">庫存 ' + stock + '</span>' +
         '</div>' +
+        (demandBadge ? '<div>' + demandBadge + '</div>' : '') +
         ingHtml +
+        '</div>' +
+        '</div>' +
         '<div class="sub-card-head" style="margin-top:auto;">' +
         '<span class="tag">' + p.craftTime + ' 秒 · +' + p.xp + ' XP</span>' +
         (locked
@@ -1026,19 +1220,81 @@
     els.modalBody.innerHTML = html;
   }
 
-  function renderBuildModal(state) {
-    els.modalIcon.innerHTML = EGV.ICONS.get('build');
-    els.modalTitle.textContent = '山谷建設與景觀商店';
-    els.modalSubtitle.textContent = '選擇建築後，在草地上點擊綠色等距預覽格即可落成。';
+  function renderShopModal(state) {
+    els.modalIcon.innerHTML = EGV.ICONS.get('shop');
+    els.modalTitle.textContent = '伯爵茶山谷商店';
+    els.modalSubtitle.textContent = '購買並解鎖新植物種子；購買後即可永久免費播種。';
 
     const tabs = [
       { id: 'seeds', label: '種子商店' },
-      { id: 'workshop', label: '5 大茶點工坊' },
+      { id: 'supplies', label: '特惠補給（預留擴充）' },
+    ];
+
+    let html = renderSourceHintBox(state) + '<div class="tab-row">';
+    tabs.forEach(function (t) {
+      html +=
+        '<button class="tab-pill' + (shopTab === t.id ? ' active' : '') + '" data-act="shop-tab" data-tab="' + t.id + '">' + t.label + '</button>';
+    });
+    html += '</div>';
+
+    if (shopTab === 'supplies') {
+      html +=
+        '<div class="sub-card">' +
+        '<div class="sub-card-head">' +
+        '<div class="sub-card-title">' + EGV.ICONS.get('sparkle') + '<span>山谷市集擴充預留區</span></div>' +
+        '<span class="tag tag-gold">即將推出</span>' +
+        '</div>' +
+        '<p style="font-size:12.5px;color:var(--ink-soft);line-height:1.5;">此分頁已為未來新增之「限定季節裝飾、加速沙漏禮包、稀有建材市集」預留資料驅動擴充位。</p>' +
+        '</div>';
+      els.modalBody.innerHTML = html;
+      return;
+    }
+
+    html += '<div class="card-grid-2">';
+    EGV.DATA.CROP_ORDER.forEach(function (cid) {
+      const c = EGV.DATA.CROPS[cid];
+      const owned = EGV.STATE.isCropUnlocked(state, cid);
+      const lvLocked = c.unlockLevel > state.level;
+      const afford = state.coins >= (c.seedCost || 0);
+      html +=
+        '<div class="sub-card' + (owned ? ' ready' : '') + '">' +
+        '<div class="card-thumb-row">' +
+        renderCardThumb('crop', cid, cid, c.name) +
+        '<div class="card-thumb-content">' +
+        '<div class="sub-card-head">' +
+        '<div class="sub-card-title"><span>' + c.name + '</span></div>' +
+        '<span class="tag tag-aqua">' + c.growTime + 's</span>' +
+        '</div>' +
+        '<p style="font-size:11.5px;color:var(--ink-soft);line-height:1.4;">' + (c.desc || '') + '</p>' +
+        '</div>' +
+        '</div>' +
+        '<div class="sub-card-head" style="margin-top:auto;">' +
+        '<span class="tag tag-sage">收成 +' + c.xp + ' XP</span>' +
+        (owned
+          ? '<span class="tag tag-sage">已解鎖 · 免費播種</span>'
+          : (lvLocked
+            ? '<span class="tag">Lv.' + c.unlockLevel + ' 開放</span>'
+            : '<button class="btn btn-sm ' + (afford ? 'btn-gold' : '') + '" data-act="buy-seed" data-cid="' + cid + '"' + (!afford ? ' disabled' : '') + '>' + c.seedCost + ' 金幣購買</button>')) +
+        '</div>' +
+        '</div>';
+    });
+    html += '</div>';
+    els.modalBody.innerHTML = html;
+  }
+
+  function renderBuildModal(state) {
+    els.modalIcon.innerHTML = EGV.ICONS.get('build');
+    els.modalTitle.textContent = '山谷建築與景觀建造';
+    els.modalSubtitle.textContent = '選擇建築後，地圖會柔和標示推薦分區，點擊草地即可落成。';
+
+    const tabs = [
+      { id: 'workshop', label: '茶點工坊' },
       { id: 'farm', label: '肥沃農田' },
       { id: 'housing', label: '住宅人口' },
-      { id: 'community', label: '社區幸福' },
-      { id: 'decor', label: '石板與景觀' },
+      { id: 'community', label: '社區地標' },
+      { id: 'decor', label: '道路景觀' },
     ];
+    if (buildTab === 'seeds') buildTab = 'workshop';
 
     let html = renderSourceHintBox(state) + '<div class="tab-row">';
     tabs.forEach(function (t) {
@@ -1046,34 +1302,6 @@
         '<button class="tab-pill' + (buildTab === t.id ? ' active' : '') + '" data-act="build-tab" data-tab="' + t.id + '">' + t.label + '</button>';
     });
     html += '</div><div class="card-grid-2">';
-
-    if (buildTab === 'seeds') {
-      EGV.DATA.CROP_ORDER.forEach(function (cid) {
-        const c = EGV.DATA.CROPS[cid];
-        const owned = EGV.STATE.isCropUnlocked(state, cid);
-        const lvLocked = c.unlockLevel > state.level;
-        const afford = state.coins >= (c.seedCost || 0);
-        html +=
-          '<div class="sub-card' + (owned ? ' ready' : '') + '">' +
-          '<div class="sub-card-head">' +
-          '<div class="sub-card-title">' + EGV.ICONS.get(cid) + '<span>' + c.name + '種子</span></div>' +
-          '<span class="tag tag-aqua">' + c.growTime + ' 秒熟成</span>' +
-          '</div>' +
-          '<p style="font-size:12px;color:var(--ink-soft);line-height:1.45;">' + (c.desc || '') + '</p>' +
-          '<div class="sub-card-head" style="margin-top:auto;">' +
-          '<span class="tag tag-sage">收成 +' + c.xp + ' XP</span>' +
-          (owned
-            ? '<span class="tag tag-sage">已擁有 · 免費播種</span>'
-            : (lvLocked
-              ? '<span class="tag">Lv.' + c.unlockLevel + ' 開放購買</span>'
-              : '<button class="btn btn-sm ' + (afford ? 'btn-gold' : '') + '" data-act="buy-seed" data-cid="' + cid + '"' + (!afford ? ' disabled' : '') + '>' + c.seedCost + ' 金幣購買種子</button>')) +
-          '</div>' +
-          '</div>';
-      });
-      html += '</div>';
-      els.modalBody.innerHTML = html;
-      return;
-    }
 
     const stats = EGV.STATE.getPopulationStats(state);
     Object.keys(EGV.DATA.BUILDINGS).forEach(function (bid) {
@@ -1091,17 +1319,23 @@
       if (def.popBonus) bonusTag += ' · +' + def.popBonus + ' 人口';
       if (def.happinessBonus) bonusTag += ' · +' + def.happinessBonus + ' 幸福';
 
+      const fallbackIcon = bid === 'farmland' ? 'assam-tea' : (bid === 'cobblestone-path' ? 'compass' : 'build');
       html +=
         '<div class="sub-card">' +
+        '<div class="card-thumb-row">' +
+        renderCardThumb('building', bid, fallbackIcon, def.name) +
+        '<div class="card-thumb-content">' +
         '<div class="sub-card-head">' +
         '<div class="sub-card-title"><span>' + def.name + '</span></div>' +
-        '<span class="tag">' + count + ' / ' + maxAllowed + '</span>' +
+        '<span class="tag">' + count + '/' + maxAllowed + '</span>' +
         '</div>' +
-        '<p style="font-size:12px;color:var(--ink-soft);line-height:1.45;">' + def.desc + '</p>' +
+        '<p style="font-size:11.5px;color:var(--ink-soft);line-height:1.4;">' + def.desc + '</p>' +
+        '</div>' +
+        '</div>' +
         '<div class="sub-card-head" style="margin-top:auto;">' +
         '<span class="tag tag-sage">' + bonusTag + '</span>' +
         (locked
-          ? '<span class="tag tag-gold">' + (vipLocked ? 'VIP 熱氣球限定解鎖' : 'Lv.' + def.unlockLevel + ' 解鎖') + '</span>'
+          ? '<span class="tag tag-gold">' + (vipLocked ? 'VIP 限定解鎖' : 'Lv.' + def.unlockLevel + ' 解鎖') + '</span>'
           : (maxed
             ? '<span class="tag">已達上限</span>'
             : '<button class="btn btn-sm ' + (afford ? 'btn-primary' : '') + '" data-act="start-place" data-bid="' + bid + '"' + (!afford ? ' disabled' : '') + '>' + cost + ' 金幣建造</button>')) +
@@ -1276,6 +1510,12 @@
       renderActiveModal();
     } else if (act === 'build-tab') {
       buildTab = btn.getAttribute('data-tab');
+      renderActiveModal();
+    } else if (act === 'shop-tab') {
+      shopTab = btn.getAttribute('data-tab');
+      renderActiveModal();
+    } else if (act === 'dismiss-goal') {
+      activeCraftingGoal = null;
       renderActiveModal();
     } else if (act === 'buy-seed') {
       EGV.SIM.buyCropSeed(state, btn.getAttribute('data-cid'));

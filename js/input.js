@@ -7,6 +7,9 @@
     mode: 'normal', // 'normal' | 'edit' | 'place'
     placingType: null,
     movingBuilding: null,
+    multiSelect: false,
+    selectedUids: [],
+    batchMoving: false,
     previewTile: null,
     pendingConfirm: false,
     hoveredZone: null,
@@ -55,9 +58,53 @@
     interaction.mode = mode;
     interaction.placingType = mode === 'place' ? payload : null;
     interaction.movingBuilding = null;
+    interaction.multiSelect = false;
+    interaction.selectedUids = [];
+    interaction.batchMoving = false;
     interaction.previewTile = null;
     interaction.pendingConfirm = false;
     canvas.classList.toggle('brush-mode', mode === 'place' || mode === 'edit');
+    if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+  }
+
+  function toggleMultiSelect() {
+    interaction.multiSelect = !interaction.multiSelect;
+    interaction.movingBuilding = null;
+    interaction.selectedUids = [];
+    interaction.batchMoving = false;
+    interaction.previewTile = null;
+    interaction.pendingConfirm = false;
+    if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+  }
+
+  function selectAllOfType(typeId) {
+    const state = getState();
+    if (!state) return;
+    const matches = state.buildings.filter(function (b) { return b.typeId === typeId; });
+    if (!matches.length) return;
+    interaction.mode = 'edit';
+    interaction.multiSelect = true;
+    interaction.movingBuilding = null;
+    interaction.selectedUids = matches.map(function (b) { return b.uid; });
+    interaction.batchMoving = true;
+    interaction.previewTile = null;
+    interaction.pendingConfirm = false;
+    if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+  }
+
+  function startBatchMove() {
+    if (!interaction.selectedUids.length) return;
+    interaction.batchMoving = true;
+    interaction.previewTile = null;
+    interaction.pendingConfirm = false;
+    if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+  }
+
+  function clearSelection() {
+    interaction.selectedUids = [];
+    interaction.batchMoving = false;
+    interaction.previewTile = null;
+    interaction.pendingConfirm = false;
     if (callbacks.onModeChange) callbacks.onModeChange(interaction);
   }
 
@@ -262,6 +309,18 @@
       return false;
     }
 
+    if (interaction.mode === 'edit' && interaction.batchMoving && interaction.selectedUids.length) {
+      const movedBatch = EGV.SIM.moveBuildingsBatch(state, interaction.selectedUids, tile.gx, tile.gy);
+      if (movedBatch) {
+        interaction.batchMoving = false;
+        interaction.previewTile = null;
+        interaction.pendingConfirm = false;
+        if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+        return true;
+      }
+      return false;
+    }
+
     if (interaction.mode === 'edit' && interaction.movingBuilding) {
       const moved = EGV.SIM.moveBuilding(state, interaction.movingBuilding.uid, tile.gx, tile.gy);
       if (moved) {
@@ -304,8 +363,40 @@
       return;
     }
 
-    // 2. Edit Mode (select building to pick up, tap destination to preview/confirm)
+    // 2. Edit Mode (single move/rotate OR multi-select batch move)
     if (interaction.mode === 'edit') {
+      if (interaction.multiSelect) {
+        if (interaction.batchMoving && interaction.selectedUids.length) {
+          if (isTouch) {
+            const sameTile =
+              interaction.pendingConfirm &&
+              interaction.previewTile &&
+              interaction.previewTile.gx === tile.gx &&
+              interaction.previewTile.gy === tile.gy;
+            if (sameTile) {
+              confirmPending();
+            } else {
+              interaction.previewTile = tile;
+              interaction.pendingConfirm = true;
+              if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+            }
+            return;
+          }
+          interaction.previewTile = tile;
+          confirmPending();
+          return;
+        }
+        const b = EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
+        if (b) {
+          const idx = interaction.selectedUids.indexOf(b.uid);
+          if (idx === -1) interaction.selectedUids.push(b.uid);
+          else interaction.selectedUids.splice(idx, 1);
+          EGV.AUDIO.playPop();
+          if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+        }
+        return;
+      }
+
       if (interaction.movingBuilding) {
         if (isTouch) {
           const sameTile =
@@ -417,6 +508,10 @@
     interaction: interaction,
     init: init,
     setMode: setMode,
+    toggleMultiSelect: toggleMultiSelect,
+    selectAllOfType: selectAllOfType,
+    startBatchMove: startBatchMove,
+    clearSelection: clearSelection,
     confirmPending: confirmPending,
     zoomBy: zoomBy,
   };

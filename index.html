@@ -173,14 +173,24 @@
 
     <!-- Bottom Dock -->
     <footer class="hud-bottom">
-      <!-- Crop Brush Bar -->
-      <div class="crop-bar glass-pill" id="crop-bar" title="選擇作物後，按住滑鼠拖曳即可一筆掃過播種與收割"></div>
+      <!-- Crop Brush Bar (collapsible on mobile portrait for spacious map view) -->
+      <div class="crop-bar-wrap" id="crop-bar-wrap">
+        <button class="crop-toggle-btn glass-pill" id="btn-crop-toggle" title="展開／收合播種畫筆列" aria-label="展開或收合播種畫筆列">
+          <span data-icon="assam-tea"></span>
+          <span class="crop-toggle-label">播種</span>
+        </button>
+        <div class="crop-bar glass-pill" id="crop-bar" title="選擇作物後，按住滑鼠拖曳即可一筆掃過播種與收割"></div>
+      </div>
 
-      <!-- Main Navigation Dock -->
+      <!-- Main Navigation Dock (Build & Shop cleanly separated!) -->
       <nav class="action-dock glass-pill" aria-label="主要功能選單">
         <button class="dock-btn" id="btn-open-build">
           <span class="dock-icon" data-icon="build"></span>
           <span class="dock-label">建造</span>
+        </button>
+        <button class="dock-btn" id="btn-open-shop">
+          <span class="dock-icon" data-icon="shop"></span>
+          <span class="dock-label">商店</span>
         </button>
         <button class="dock-btn" id="btn-toggle-edit">
           <span class="dock-icon" data-icon="edit"></span>
@@ -200,11 +210,6 @@
           <span class="dock-icon" data-icon="barn"></span>
           <span class="dock-label">倉庫</span>
           <span class="dock-badge warn-dot hidden" id="badge-storage">!</span>
-        </button>
-        <button class="dock-btn" id="btn-open-milestone">
-          <span class="dock-icon" data-icon="milestone"></span>
-          <span class="dock-label">目標</span>
-          <span class="dock-badge hidden" id="badge-milestone">!</span>
         </button>
       </nav>
     </footer>

@@ -16,6 +16,7 @@
     trains: {},
     nature: {},
     crops: {},
+    products: {},
   };
 
   function loadBucket(bucketName, manifestObj, baseDir) {
@@ -23,28 +24,62 @@
     Object.keys(manifestObj).forEach(function (id) {
       const entry = manifestObj[id];
       if (!entry) return;
-      const isSheetObj = typeof entry === 'object' && entry.sheet;
+      const isObj = typeof entry === 'object';
+      const isSheetObj = isObj && entry.sheet;
       const src = isSheetObj
         ? entry.sheet
-        : (typeof entry === 'string' ? entry : baseDir + id + '.png');
+        : (isObj && entry.base
+          ? entry.base
+          : (typeof entry === 'string' ? entry : baseDir + id + '.png'));
       const img = new Image();
-      buckets[bucketName][id] = {
+      const rec = {
         img: img,
         ready: false,
         src: src,
         frames: isSheetObj ? Math.max(1, entry.frames || 1) : 1,
         fps: isSheetObj ? (entry.fps || 10) : 0,
+        parts: [],
+        overlaySheet: null,
       };
+      buckets[bucketName][id] = rec;
       img.onload = function () {
-        buckets[bucketName][id].ready = true;
+        rec.ready = true;
         if (bucketName === 'characters' && EGV.FTUE && EGV.FTUE.refreshPortrait) {
           EGV.FTUE.refreshPortrait();
         }
       };
       img.onerror = function () {
-        buckets[bucketName][id].ready = false;
+        rec.ready = false;
       };
       img.src = src;
+
+      // Phase 3: Composable animated sub-parts (e.g. independent rotating watermill wheel / windmill blades)
+      if (isObj && Array.isArray(entry.parts)) {
+        entry.parts.forEach(function (pCfg) {
+          if (!pCfg || !pCfg.src) return;
+          const pImg = new Image();
+          const pRec = Object.assign({}, pCfg, { img: pImg, ready: false });
+          pImg.onload = function () { pRec.ready = true; };
+          pImg.onerror = function () { pRec.ready = false; };
+          pImg.src = pCfg.src;
+          rec.parts.push(pRec);
+        });
+      }
+
+      // Phase 3: Transparent animated overlay sprite sheet (e.g. fountain water spray / shimmer)
+      if (isObj && entry.overlaySheet && entry.overlaySheet.src) {
+        const oImg = new Image();
+        const oRec = {
+          img: oImg,
+          ready: false,
+          frames: Math.max(1, entry.overlaySheet.frames || 4),
+          fps: entry.overlaySheet.fps || 8,
+        };
+        oImg.onload = function () { oRec.ready = true; };
+        oImg.onerror = function () { oRec.ready = false; };
+        oImg.src = entry.overlaySheet.src;
+        rec.overlaySheet = oRec;
+      }
     });
   }
 
@@ -55,6 +90,7 @@
     loadBucket('trains', global.EGV_TRAIN_ASSETS, './assets/trains/');
     loadBucket('nature', global.EGV_NATURE_ASSETS, './assets/nature/');
     loadBucket('crops', global.EGV_CROP_ASSETS, './assets/crops/');
+    loadBucket('products', global.EGV_PRODUCT_ASSETS, './assets/products/');
   }
 
   function getFrom(bucketName, id) {
@@ -73,6 +109,31 @@
     return null;
   }
 
+  function getPreviewUrl(kind, id) {
+    if (kind === 'crop') {
+      const rec = buckets.crops[id];
+      return rec && rec.ready ? rec.src : null;
+    }
+    if (kind === 'product') {
+      const rec = buckets.products[id];
+      return rec && rec.ready ? rec.src : null;
+    }
+    if (kind === 'building') {
+      const bRec = buckets.buildings[id];
+      if (bRec && bRec.ready) return bRec.src;
+      if (id === 'tea-hedge' && buckets.nature['hydrangea-bush'] && buckets.nature['hydrangea-bush'].ready) {
+        return buckets.nature['hydrangea-bush'].src;
+      }
+      if (id === 'cobblestone-path' && buckets.terrain['cobblestone-tile'] && buckets.terrain['cobblestone-tile'].ready) {
+        return buckets.terrain['cobblestone-tile'].src;
+      }
+      const nRec = buckets.nature[id];
+      if (nRec && nRec.ready) return nRec.src;
+      return null;
+    }
+    return null;
+  }
+
   EGV.ASSETS = {
     init: init,
     getBuildingImage: function (id) { return getFrom('buildings', id); },
@@ -82,5 +143,7 @@
     getTrainImage: function (id) { return getFrom('trains', id); },
     getNatureImage: function (id) { return getFrom('nature', id); },
     getCropImage: function (id) { return getFrom('crops', id); },
+    getProductImage: function (id) { return getFrom('products', id); },
+    getPreviewUrl: getPreviewUrl,
   };
 })(window);

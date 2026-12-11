@@ -887,6 +887,27 @@ html, body {
   z-index: 20;
 }
 
+.crop-bar-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  pointer-events: none;
+}
+
+.crop-toggle-btn {
+  display: none;
+  pointer-events: auto;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+
 .crop-bar {
   pointer-events: auto;
   display: flex;
@@ -1657,136 +1678,347 @@ html, body {
   }
 }
 
+/* 3D Miniature Card Thumbnails (Build / Shop / Workshop) */
+.card-thumb-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.card-thumb {
+  width: 58px;
+  height: 58px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 50% 42%, #FFFDF8 0%, #EFE5D1 100%);
+  border: 1.6px solid rgba(154, 122, 62, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 3px 8px rgba(47, 58, 61, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.card-thumb-fallback {
+  color: var(--sage-dark);
+}
+
+.card-thumb-fallback .egv-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.card-thumb-placeholder-tag {
+  font-size: 9px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+  line-height: 1;
+}
+
+.card-thumb-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* Cross-Page Active Crafting Goal Pin Banner & Order Demand Highlight */
+.goal-pin-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(255, 249, 232, 0.98) 0%, rgba(244, 229, 184, 0.92) 100%);
+  border: 1.8px solid rgba(196, 152, 42, 0.72);
+  box-shadow: 0 4px 12px rgba(158, 122, 32, 0.14);
+}
+
+.goal-pin-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #4D3816;
+  line-height: 1.35;
+}
+
+.sub-card.goal-highlight {
+  border-color: #C89B2B;
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.34), 0 6px 16px rgba(167, 133, 32, 0.16);
+  background: linear-gradient(180deg, #FFFDF5 0%, #FAF0D7 100%);
+}
+
+.demand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(200, 125, 101, 0.16);
+  color: #9C4E38;
+  border: 1px solid rgba(200, 125, 101, 0.35);
+}
+
+.demand-pill.met {
+  background: rgba(122, 154, 130, 0.18);
+  color: var(--sage-dark);
+  border-color: rgba(122, 154, 130, 0.4);
+}
+
 @media (max-width: 768px) {
-  /* Compact Top HUD keeping central map spacious */
+  /* Slimmed Mobile Portrait HUD — maximizes visible 2.5D valley map! */
   .hud-top {
-    gap: 7px;
+    top: calc(6px + env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
+    gap: 5px;
+  }
+  .hud-top .glass-pill {
+    border-width: 1.5px;
+    box-shadow: 0 2px 0 rgba(70, 50, 32, 0.3), 0 6px 14px rgba(42, 32, 20, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   }
   .hud-brand {
-    padding: 5px 12px 5px 6px;
-    gap: 8px;
-    min-height: 44px;
+    padding: 3px 10px 3px 4px;
+    gap: 6px;
+    min-height: 34px;
+  }
+  .level-badge {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11px;
   }
   .brand-meta {
-    min-width: 96px;
+    min-width: 82px;
   }
   .valley-title {
-    font-size: 12px;
-    max-width: 124px;
+    font-size: 11px;
+    max-width: 108px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .xp-bar-track {
+    height: 4px;
+  }
+  .hud-utilities .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
   .hud-stats {
-    padding: 6px 10px;
-    gap: 8px;
+    padding: 3px 8px;
+    gap: 6px;
+    min-height: 28px;
   }
   .stat-chip {
-    font-size: 12px;
-    gap: 4px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .stat-icon .egv-icon {
+    width: 13px;
+    height: 13px;
   }
   .stat-divider {
-    height: 12px;
+    height: 10px;
   }
 
-  /* Touch-friendly 44px+ hit targets across all interactive controls */
-  .crop-bar {
+  /* Slimmer Bottom Dock & Collapsible Crop Brush Bar */
+  .hud-bottom {
+    bottom: calc(6px + env(safe-area-inset-bottom));
+    left: 8px;
+    right: 8px;
+    gap: 5px;
+  }
+  .hud-bottom .glass-pill {
+    border-width: 1.5px;
+    box-shadow: 0 2px 0 rgba(70, 50, 32, 0.3), 0 6px 14px rgba(42, 32, 20, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  .crop-bar-wrap {
     width: 100%;
     justify-content: flex-start;
-    padding: 4px 6px;
+  }
+  .crop-toggle-btn {
+    display: inline-flex;
+    min-height: 34px;
+    flex-shrink: 0;
+  }
+  .crop-bar-wrap.collapsed .crop-bar {
+    display: none;
+  }
+  .crop-bar {
+    flex: 1;
+    width: auto;
+    justify-content: flex-start;
+    padding: 2px 5px;
+    gap: 4px;
   }
   .crop-pill {
-    min-height: 44px;
-    padding: 6px 12px;
+    min-height: 30px;
+    padding: 3px 9px;
+    font-size: 11px;
+    gap: 4px;
     flex-shrink: 0;
   }
   .action-dock {
     width: 100%;
     justify-content: space-around;
-    padding: 4px 6px;
+    padding: 3px 4px;
+    gap: 2px;
   }
   .dock-btn {
-    min-width: 50px;
-    min-height: 48px;
-    padding: 6px 6px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 3px 2px;
+    gap: 1px;
     flex: 1;
+  }
+  .dock-icon .egv-icon {
+    width: 17px;
+    height: 17px;
+  }
+  .dock-label {
+    font-size: 10px;
   }
   .btn,
   .btn-sm,
   .tab-pill,
   .dev-action,
   .dev-chip {
-    min-height: 44px;
-    padding: 8px 14px;
+    min-height: 38px;
+    padding: 6px 12px;
   }
   .dev-chip {
-    min-width: 48px;
+    min-width: 44px;
   }
 
-  /* Mode Banner positioned neatly below condensed HUD */
+  /* Mode Banner positioned neatly below slimmed HUD */
   .mode-banner {
-    top: calc(114px + env(safe-area-inset-top));
-    left: 10px;
-    right: 10px;
+    top: calc(78px + env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
     transform: none;
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
-    padding: 10px 12px;
+    gap: 6px;
+    padding: 8px 10px;
   }
   .mode-banner-actions {
     justify-content: flex-end;
     flex-wrap: wrap;
   }
   .toast-stack {
-    top: calc(112px + env(safe-area-inset-top));
-    left: 12px;
-    right: 12px;
+    top: calc(78px + env(safe-area-inset-top));
+    left: 10px;
+    right: 10px;
     transform: none;
   }
   .villager-toast {
-    top: calc(114px + env(safe-area-inset-top));
-    left: 10px;
-    right: 10px;
+    top: calc(80px + env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
     max-width: none;
   }
 
-  /* Camera Zoom & Dev buttons tucked cleanly above taller walnut bottom dock */
+  /* Compact Camera Zoom & Dev buttons tucked cleanly above slim dock */
   .camera-controls {
-    right: 10px;
-    bottom: calc(148px + env(safe-area-inset-bottom));
+    right: 8px;
+    bottom: calc(100px + env(safe-area-inset-bottom));
+    padding: 3px;
+    gap: 3px;
+  }
+  .cam-btn {
+    width: 32px;
+    height: 32px;
   }
   .dev-corner-btn {
-    left: 10px;
-    bottom: calc(148px + env(safe-area-inset-bottom));
-    width: 44px;
-    height: 44px;
+    left: 8px;
+    bottom: calc(100px + env(safe-area-inset-bottom));
+    width: 34px;
+    height: 34px;
   }
+
+  /* Compact single-line Objective Tracker & VIP Ribbon side-by-side (never stacking 4 rows!) */
   .objective-tracker {
-    top: calc(108px + env(safe-area-inset-top));
-    left: 10px;
-    max-width: calc(100vw - 20px);
-    min-height: 44px;
+    top: calc(76px + env(safe-area-inset-top));
+    left: 8px;
+    max-width: 56vw;
+    min-height: 32px;
+    padding: 4px 8px;
+    gap: 6px;
+    border-radius: 14px;
+    border-width: 1.5px;
+    box-shadow: 0 2px 0 rgba(68, 48, 30, 0.28), 0 6px 14px rgba(42, 32, 20, 0.14);
+  }
+  .objective-icon {
+    width: 22px;
+    height: 22px;
+  }
+  .objective-label {
+    display: none;
+  }
+  .objective-text {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .ftue-skip-btn {
-    top: calc(108px + env(safe-area-inset-top));
-    right: 10px;
+    top: calc(76px + env(safe-area-inset-top));
+    right: 8px;
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 11px;
   }
   .vip-ribbon {
-    top: calc(158px + env(safe-area-inset-top));
-    right: 10px;
-    min-height: 44px;
+    top: calc(76px + env(safe-area-inset-top));
+    right: 8px;
+    min-height: 32px;
+    padding: 4px 9px;
+    gap: 5px;
+    border-radius: 14px;
+    border-width: 1.5px;
+    box-shadow: 0 2px 0 rgba(68, 48, 30, 0.28), 0 6px 14px rgba(42, 32, 20, 0.14);
+  }
+  .vip-ribbon-icon {
+    width: 22px;
+    height: 22px;
+  }
+  .vip-ribbon-title {
+    font-size: 10.5px;
+  }
+  .vip-ribbon-timer {
+    font-size: 10px;
   }
   .ftue-bubble {
-    top: calc(158px + env(safe-area-inset-top));
-    left: 10px;
-    right: 10px;
+    top: calc(114px + env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
     width: auto;
-    padding: 12px 13px;
-    gap: 11px;
+    padding: 10px 11px;
+    gap: 10px;
   }
   .ftue-avatar {
-    width: 54px;
-    height: 54px;
+    width: 48px;
+    height: 48px;
+  }
+  .card-thumb {
+    width: 48px;
+    height: 48px;
   }
 
   /* Responsive Dev Panel */
