@@ -640,7 +640,7 @@ html, body {
   background: linear-gradient(180deg, #E7C766 0%, #B78A22 100%);
   color: #3B280D;
   font-weight: 800;
-  font-size: 13.5px;
+  font-size: 10px !important;
   padding: 6px 12px;
   border-radius: 14px;
   border: 1.8px solid #6E4F16;
@@ -1173,6 +1173,85 @@ html, body {
   background: rgba(212, 175, 55, 0.16);
   border-color: rgba(212, 175, 55, 0.55);
   color: var(--gold-dark);
+}
+
+.dev-action.dev-danger {
+  background: rgba(200, 125, 101, 0.14);
+  border-color: rgba(200, 125, 101, 0.45);
+  color: #9A4832;
+}
+
+.dev-action.dev-danger:hover {
+  background: rgba(200, 125, 101, 0.28);
+}
+
+.dev-panel {
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  width: 312px;
+}
+
+.dev-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  margin: 10px 0 6px;
+}
+
+.dev-spawn-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.dev-select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(47, 58, 61, 0.16);
+  background: rgba(255, 255, 255, 0.88);
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.dev-footer-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(47, 58, 61, 0.1);
+}
+
+.dev-pause-pill {
+  position: fixed;
+  top: calc(66px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 16px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #8E4731;
+  background: rgba(255, 246, 234, 0.94);
+  border: 1.5px solid rgba(200, 125, 101, 0.65);
+  cursor: pointer;
+  z-index: 36;
+}
+
+#app.clean-hud .top-hud,
+#app.clean-hud .bottom-hud,
+#app.clean-hud .objective-tracker,
+#app.clean-hud .vip-banner,
+#app.clean-hud .dev-corner-btn,
+#app.clean-hud .dev-panel,
+#app.clean-hud .camera-controls,
+#app.clean-hud .mode-banner {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
 }
 
 /* Modal System */
@@ -1802,7 +1881,7 @@ html, body {
   .level-badge {
     height: 26px;
     padding: 0 8px;
-    font-size: 11px;
+    font-size: 10px;
   }
   .brand-meta {
     min-width: 82px;
@@ -2081,4 +2160,2459 @@ html, body {
 @keyframes slideUpSheet {
   from { opacity: 0.4; transform: translateY(100%); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+.egv-icon.egv-icon-3d {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  vertical-align: middle;
+  filter: drop-shadow(0 1px 2px rgba(47, 58, 61, 0.18));
+}
+
+/* =========================================================================
+   Commercial V2 HUD Polish (#8, #10, #11, #12, #13, #14, #15, #17)
+   ========================================================================= */
+
+/* #15: Player Avatar Medallion inside Top-Left Level Bar */
+.player-avatar-ring {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: linear-gradient(145deg, #FFFDF7, #F2E7CF);
+  box-shadow: 0 2px 6px rgba(74, 56, 22, 0.24), inset 0 1px 2px rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-right: 2px;
+}
+
+.player-avatar-ring img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+}
+
+/* Avatar Picker Row in Milestone / Owner Profile Modal */
+.avatar-picker-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.avatar-pick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(168, 138, 72, 0.28);
+  background: linear-gradient(180deg, #FFFDF8, #F5ECDC);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.avatar-pick-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+}
+
+.avatar-pick-btn.active {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2.5px rgba(212, 175, 55, 0.34), 0 4px 10px rgba(74, 56, 22, 0.18);
+  background: linear-gradient(180deg, #FFFDF7, #EFE2C1);
+}
+
+.avatar-pick-circle {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: #FAF3E3;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatar-pick-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+}
+
+.avatar-pick-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* #14: Visual Progress Bar & Go Pill on Objective Tracker Card */
+.objective-bar-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(74, 62, 42, 0.14);
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.objective-bar-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #6E9E76, #52B8B8, #D4AF37);
+  transition: width 0.35s ease;
+}
+
+.objective-go-pill {
+  padding: 5px 11px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #FFFDF8;
+  background: linear-gradient(180deg, #74A87E, #53865E);
+  border: 1.5px solid #45704F;
+  box-shadow: 0 2px 5px rgba(42, 68, 48, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+
+/* #10: Commercial Icon-Only Main Dock */
+.action-dock.icon-only {
+  padding: 6px 10px;
+  gap: 8px;
+}
+
+.action-dock.icon-only .dock-btn {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 7px 9px;
+  border-radius: 15px;
+  justify-content: center;
+}
+
+.action-dock.icon-only .dock-label {
+  display: none;
+}
+
+.action-dock.icon-only .dock-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.dock-icon-3d {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(47, 58, 61, 0.24));
+}
+
+/* #12 & #13: Contextual Pure 3D Crop Icon Bar (hidden by default until tapping empty farmland) */
+.crop-bar-wrap.contextual-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(18px) scale(0.95);
+}
+
+.crop-bar-wrap {
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.crop-pill.crop-icon-only {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  padding: 4px;
+  border-radius: 50%;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+}
+
+.crop-icon-3d {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(47, 58, 61, 0.22));
+}
+
+.crop-stock-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #FFFDF7, #EFE3C8);
+  border: 1.5px solid var(--gold);
+  color: #3E3018;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(47, 58, 61, 0.22);
+}
+
+.crop-stock-badge.is-locked {
+  background: rgba(94, 102, 106, 0.88);
+  border-color: rgba(255, 255, 255, 0.7);
+  color: #FFFDF8;
+}
+
+/* #11: Non-Blocking Bottom Dock Drawer for Build / Shop / Workshop (keeps upper 65%+ valley live!) */
+.modal-overlay.bottom-sheet {
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(28, 38, 34, 0.08);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0 14px 12px;
+}
+
+/* #1: Full-height Bottom Sheet (ZERO vertical scrollbar — only horizontal card scrolling!) */
+.modal-overlay.bottom-sheet .modal-card {
+  width: min(960px, 100%);
+  height: auto;
+  max-height: min(64vh, 520px);
+  border-radius: 16px;
+  animation: slideUpSheet 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 -8px 28px rgba(34, 46, 38, 0.24), 0 8px 24px rgba(34, 46, 38, 0.20);
+}
+
+.modal-overlay.bottom-sheet .modal-header {
+  padding: 6px 12px 6px;
+}
+
+.modal-overlay.bottom-sheet .modal-body {
+  padding: 8px 12px 10px;
+  overflow-y: visible;
+  gap: 10px;
+}
+
+.modal-overlay.bottom-sheet .card-grid-2 {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(228px, 244px);
+  grid-template-columns: none;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  gap: 10px;
+}
+
+/* #17: Large 44x44px 3D Item Tiles for Truck & VIP Orders */
+.order-tile-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.order-item-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 72px;
+  padding: 7px 5px 6px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(110, 152, 120, 0.42);
+  background: linear-gradient(180deg, #FFFDF8, #F1F6F1);
+  color: var(--ink);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.order-item-tile.missing {
+  border-color: rgba(200, 125, 101, 0.65);
+  background: linear-gradient(180deg, #FFF9F7, #F9E8E2);
+  cursor: pointer;
+}
+
+.order-item-tile.missing:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 3px 8px rgba(165, 94, 73, 0.2);
+}
+
+.order-tile-img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(47, 58, 61, 0.2));
+}
+
+.order-tile-name {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 64px;
+}
+
+.order-tile-qty {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgba(110, 152, 120, 0.18);
+  color: var(--sage-dark);
+}
+
+.order-item-tile.missing .order-tile-qty {
+  background: rgba(200, 125, 101, 0.2);
+  color: var(--terra-dark);
+}
+
+/* #8: Parabolic 3D Harvested Crop / Product Flyer */
+.juice-flyer.is-3d-img {
+  width: 38px;
+  height: 38px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.juice-flyer-img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(34, 46, 38, 0.34));
+}
+
+@media (max-width: 768px) {
+  .modal-overlay.bottom-sheet {
+    padding: 0;
+  }
+  .modal-overlay.bottom-sheet .modal-sheet {
+    max-height: 48vh;
+    border-radius: 22px 22px 0 0;
+  }
+  .avatar-picker-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* =========================================================================
+   Commercial V3 Polish (#1 9-Slice Hook, #3 Centered Separate Dock, #4 Arrows, #7 Unified Top-Left HUD)
+   ========================================================================= */
+
+/* #7: Unified Top-Left 3D Profile Cluster (inspired by Ref #4: protruding square-rounded avatar + Lv tag + dual-layer bar) */
+.hud-brand.profile-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.player-avatar-frame {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+}
+
+.hud-brand.profile-cluster .player-avatar-ring {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  border: 3px solid #D4AF37;
+  background: linear-gradient(155deg, #FFFDF7, #EEDDB8);
+  box-shadow: 0 4px 10px rgba(58, 42, 16, 0.34), inset 0 1.5px 0 rgba(255, 255, 255, 0.9);
+  margin-right: 0;
+}
+
+.hud-brand.profile-cluster .level-badge {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-12px);
+  padding: 1px 8px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #FFFDF7;
+  background: linear-gradient(180deg, #E2BC4A, #B5871E);
+  border: 1.5px solid #FFF8E1;
+  border-radius: 99px;
+  box-shadow: 0 2px 5px rgba(58, 42, 16, 0.32);
+  white-space: nowrap;
+}
+
+.hud-brand.profile-cluster .brand-meta {
+  margin-left: -10px;
+  padding: 7px 14px 7px 18px;
+  min-width: 158px;
+  border-radius: 0 16px 16px 0;
+  background: linear-gradient(180deg, #FFFDF7 0%, #F4E9D2 100%);
+  border: 2px solid #D4AF37;
+  border-left: none;
+  box-shadow: 0 4px 10px rgba(58, 42, 16, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hud-brand.profile-cluster .valley-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #463520;
+  line-height: 1.1;
+}
+
+.hud-brand.profile-cluster .xp-bar-track {
+  position: relative;
+  height: 14px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #68553F, #4E3E2C);
+  border: 1px solid rgba(212, 175, 55, 0.5);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.hud-brand.profile-cluster .xp-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #D99B30, #F2CB5E);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.xp-bar-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #FFFDF7;
+  text-shadow: 0 1px 2px rgba(42, 28, 12, 0.72);
+  pointer-events: none;
+}
+
+/* #1, #2, #3, #4: Exact 10px side margin & 14px top alignment across Left LV, Center Stats, Objective & Right Utilities! */
+.hud-top {
+  top: 14px !important;
+  left: 10px !important;
+  right: 10px !important;
+  padding: 0 !important;
+  align-items: flex-start !important;
+}
+
+/* #1 & #4: Wider objective card (zero ellipsis!) + cleaner vertical breathing room below LV & Right Buttons */
+.objective-tracker {
+  top: 96px !important;
+  left: 10px !important;
+  min-width: 248px;
+  max-width: 282px;
+  padding: 6px 10px 6px 10px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(255, 253, 247, 0.94), rgba(244, 233, 210, 0.94));
+  border: 1.5px solid rgba(212, 175, 55, 0.72);
+  box-shadow: 0 3px 10px rgba(58, 42, 16, 0.16);
+}
+
+.objective-tracker .objective-text {
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.objective-tracker .objective-go-pill {
+  padding: 4px 9px;
+  font-size: 10.5px;
+}
+
+.vip-ribbon {
+  right: 10px !important;
+  top: 76px !important;
+}
+
+/* #5: Centered horizontal single-line Villager Quote Toast right below the top resource bar */
+.villager-toast {
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  top: 66px !important;
+  transform: translateX(-50%) !important;
+  width: max-content !important;
+  max-width: min(780px, calc(100vw - 28px)) !important;
+  padding: 8px 16px 8px 10px !important;
+  border-radius: 99px !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.villager-toast .villager-portrait {
+  width: 36px !important;
+  height: 36px !important;
+  flex-shrink: 0;
+}
+
+.villager-toast .villager-card-body {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+.villager-toast .villager-card-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.villager-toast .villager-quote {
+  margin: 0 !important;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+
+@media (max-width: 768px) {
+  .villager-toast {
+    border-radius: 16px !important;
+    padding: 9px 12px !important;
+  }
+  .villager-toast .villager-card-body {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .villager-toast .villager-quote {
+    white-space: normal;
+  }
+}
+
+.hud-stats.glass-pill {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 0;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 253, 247, 0.96), rgba(243, 231, 206, 0.96));
+  border: 2px solid #D4AF37;
+  box-shadow: 0 3px 0 #A9862A, 0 6px 16px rgba(48, 36, 16, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  z-index: 22;
+}
+
+/* #6: Slimmer, refined bottom-right camera zoom pill aligned to 10px right margin */
+.camera-controls {
+  right: 10px !important;
+  bottom: 16px !important;
+  padding: 4px 3px !important;
+  gap: 2px !important;
+  border-radius: 99px !important;
+}
+
+.camera-controls .cam-btn {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+}
+
+.camera-controls .cam-btn svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+@media (max-width: 900px) {
+  .hud-stats.glass-pill {
+    position: static;
+    transform: none;
+    margin-top: 4px;
+  }
+}
+
+/* #8: Wide single-line Edit / Placement Mode Banner (never wraps text into 2 lines!) */
+.mode-banner {
+  top: 66px !important;
+  max-width: min(96vw, 1240px) !important;
+  width: max-content !important;
+  flex-wrap: nowrap !important;
+  white-space: nowrap !important;
+  padding: 7px 14px !important;
+  gap: 12px !important;
+}
+
+.mode-banner-text {
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+
+.mode-banner-actions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mode-banner-actions .btn {
+  white-space: nowrap;
+}
+
+/* #4: Keep 3D bottom lip shadow intact on Truck & Train buttons even when pulse-ready glows! */
+.action-dock.icon-only.separate-tiles .dock-btn.pulse-ready {
+  animation: dockTileBreathe 2.1s infinite ease-in-out;
+}
+
+@keyframes dockTileBreathe {
+  0%, 100% {
+    box-shadow: 0 4px 0 #A9862A, 0 6px 14px rgba(48, 36, 16, 0.28), inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+  }
+  50% {
+    box-shadow: 0 4px 0 #A9862A, 0 0 0 4px rgba(212, 175, 55, 0.38), 0 8px 18px rgba(48, 36, 16, 0.30), inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+  }
+}
+
+/* #6: 3D Modal Header Icon */
+.modal-icon {
+  background: transparent;
+}
+
+.modal-icon-3d {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(47, 58, 61, 0.24));
+}
+
+/* #7: Compact Icon + Number Grid inside Storage Modal */
+.storage-tile-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.storage-icon-tile {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #FFFDF8, #F4EBDA);
+  border: 1.5px solid rgba(180, 146, 76, 0.42);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 5px rgba(48, 36, 16, 0.10);
+}
+
+.storage-icon-tile.empty {
+  opacity: 0.46;
+}
+
+.storage-tile-img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(47, 58, 61, 0.2));
+}
+
+.storage-tile-qty {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 22px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #FFFDF7, #EFE0BE);
+  border: 1.5px solid #D4AF37;
+  color: #3D2D16;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(48, 36, 16, 0.22);
+}
+
+/* #3: Centered Bottom Dock with Separate Tactile 3D Icon Tiles (NO outer pill wrapper!) */
+.hud-bottom {
+  justify-content: center !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.action-dock.icon-only.separate-tiles {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+  gap: 10px;
+}
+
+.action-dock.icon-only.separate-tiles .dock-btn {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 6px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #FFFDF8 0%, #F4E8CF 100%);
+  border: 2px solid #D4AF37;
+  box-shadow: 0 4px 0 #A9862A, 0 6px 14px rgba(48, 36, 16, 0.28), inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.action-dock.icon-only.separate-tiles .dock-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #A9862A, 0 10px 18px rgba(48, 36, 16, 0.30), inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+}
+
+.action-dock.icon-only.separate-tiles .dock-btn:active,
+.action-dock.icon-only.separate-tiles .dock-btn.active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #A9862A, 0 3px 8px rgba(48, 36, 16, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.action-dock.icon-only.separate-tiles .dock-icon-3d {
+  width: 38px;
+  height: 38px;
+}
+
+/* #4: Horizontal Drawer Scroll Wrapper + Tactile Gold Scroll Arrows */
+.drawer-scroll-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.drawer-scroll-wrap .card-grid-2 {
+  flex: 1;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 32px 8px;
+}
+
+.drawer-arrow-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: 30px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1.8px solid #D4AF37;
+  background: linear-gradient(180deg, #FFFDF7, #F1E1BC);
+  color: #6E5118;
+  font-size: 13px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(58, 42, 16, 0.24);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.drawer-arrow-btn:hover {
+  transform: translateY(-50%) scale(1.06);
+  background: linear-gradient(180deg, #FFFDF9, #E9D092);
+}
+
+.drawer-arrow-btn.left { left: 0; }
+.drawer-arrow-btn.right { right: 0; }
+
+/* #1: 9-Slice Universal Wood/Gold Frame (applied directly to #modal-card!) */
+.modal-card.has-9slice {
+  border-style: solid !important;
+  border-width: 22px !important;
+  border-image-source: url('../assets/ui/panel-frame.png') !important;
+  border-image-slice: 108 fill !important;
+  border-image-repeat: stretch !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 18px 44px rgba(38, 28, 14, 0.36) !important;
+}
+
+.modal-card.has-9slice .modal-header {
+  border-bottom: 1.5px solid rgba(168, 134, 68, 0.24);
+  background: transparent;
+}
+
+@media (max-width: 768px) {
+  .modal-overlay.bottom-sheet .modal-card {
+    max-height: 50vh;
+    border-radius: 18px 18px 0 0;
+  }
+  .action-dock.icon-only.separate-tiles {
+    gap: 7px;
+  }
+  .action-dock.icon-only.separate-tiles .dock-btn {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .action-dock.icon-only.separate-tiles .dock-icon-3d {
+    width: 32px;
+    height: 32px;
+  }
+  .drawer-arrow-btn {
+    display: none;
+  }
+  .drawer-scroll-wrap .card-grid-2 {
+    padding: 2px 4px 8px;
+  }
+}
+
+/* =========================================================================
+   Commercial V4 Hybrid Dual-Mode HUD (User Custom Spec: Mobile + Desktop)
+   ========================================================================= */
+
+#app.in-splash .hud-banner-zone,
+#app.in-splash .hud-left-badges,
+#app.in-splash .hud-bottom-left {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.egv-hud-svg,
+.egv-hud-img-3d {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 1.5px 2px rgba(56, 38, 16, 0.28));
+}
+
+/* --- Top-Left Profile Cluster: Ornate Champagne Valley Ribbon + Avatar + Recessed XP + Row 2 (Lv + Audio + Settings) --- */
+.hud-top {
+  top: calc(10px + env(safe-area-inset-top)) !important;
+  left: 10px !important;
+  right: 10px !important;
+  display: flex;
+  align-items: flex-start !important;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 24;
+}
+
+.hud-top > * {
+  pointer-events: auto;
+}
+
+.hud-brand.profile-cluster {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0;
+  padding-top: 10px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.player-avatar-frame {
+  position: relative;
+  z-index: 3;
+  flex-shrink: 0;
+}
+
+/* Ornate Champagne Gold Swallowtail Valley Ribbon perched above Avatar */
+.valley-ribbon {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  filter: drop-shadow(0 2px 3px rgba(58, 40, 18, 0.34));
+  pointer-events: none;
+}
+
+.valley-ribbon-body {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #FFFDF6 0%, #F4E4BE 58%, #E6CCA0 100%);
+  border: 1.5px solid #8A652A;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(212, 175, 55, 0.55);
+}
+
+.valley-ribbon-tail {
+  width: 9px;
+  height: 15px;
+  background: linear-gradient(180deg, #E8CFA0, #C9A258);
+  border: 1.3px solid #8A652A;
+  margin-top: 3px;
+}
+
+.valley-ribbon-tail.left {
+  margin-right: -4px;
+  border-right: none;
+  border-radius: 3px 0 0 3px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 36% 50%);
+}
+
+.valley-ribbon-tail.right {
+  margin-left: -4px;
+  border-left: none;
+  border-radius: 0 3px 3px 0;
+  clip-path: polygon(0 0, 100% 0, 64% 50%, 100% 100%, 0 100%);
+}
+
+.hud-brand.profile-cluster .valley-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #4D3518;
+  line-height: 1.15;
+}
+
+.hud-brand.profile-cluster .player-avatar-ring {
+  width: 66px;
+  height: 66px;
+  border-radius: 16px;
+  border: 3px solid #8A6532;
+  background: linear-gradient(155deg, #FFFDF7, #EEDDB8);
+  box-shadow:
+    0 4px 0 rgba(78, 54, 26, 0.45),
+    0 6px 14px rgba(48, 34, 14, 0.28),
+    inset 0 0 0 2.5px #F5E6C4,
+    inset 0 0 0 4px rgba(186, 144, 62, 0.65);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-brand.profile-cluster .player-avatar-ring img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-left: -8px;
+  padding-top: 6px;
+}
+
+/* Tactile Recessed Green-Gold XP Bar */
+.xp-bar-shell {
+  padding: 3px 5px 3px 12px;
+  border-radius: 0 99px 99px 0;
+  background: linear-gradient(180deg, #FFFDF7 0%, #EFE0BE 100%);
+  border: 2px solid #866234;
+  border-left: none;
+  box-shadow:
+    0 3px 0 rgba(78, 54, 26, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  min-width: 146px;
+}
+
+.hud-brand.profile-cluster .xp-bar-track {
+  position: relative;
+  height: 16px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #7A6347, #5E4A33);
+  border: 1px solid #4A3824;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.38);
+  overflow: hidden;
+}
+
+.hud-brand.profile-cluster .xp-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #98DF60 0%, #62B43D 62%, #4A942B 100%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.55);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.xp-bar-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #FFFDF7;
+  text-shadow: 0 1px 2px rgba(34, 22, 8, 0.85);
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+/* Row 2: Scalloped Lv.X Badge + Audio + Settings Round Buttons */
+.profile-sub-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 2px;
+}
+
+.hud-brand.profile-cluster .level-badge {
+  position: static;
+  transform: none;
+  margin-left: -10px;
+  min-width: 34px;
+  height: 30px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 900;
+  color: #543714;
+  background: radial-gradient(circle at 35% 30%, #FFF7D6, #EBC76C 68%, #C99A34 100%);
+  border: 2px solid #825D2A;
+  border-radius: 12px;
+  box-shadow:
+    0 2.5px 0 rgba(78, 54, 26, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 0 0 1.5px rgba(255, 248, 220, 0.65);
+  white-space: nowrap;
+}
+
+.hud-round-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #825D2A;
+  background: linear-gradient(180deg, #FFFDF7 0%, #EFE0BE 100%);
+  color: #5D3F1C;
+  box-shadow:
+    0 2.5px 0 rgba(78, 54, 26, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1.5px rgba(212, 175, 55, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.hud-round-btn:hover {
+  transform: translateY(-1px);
+}
+
+.hud-round-btn:active {
+  transform: translateY(1.5px) scale(0.95);
+  box-shadow: 0 1px 0 rgba(78, 54, 26, 0.42);
+}
+
+.hud-round-btn.active {
+  background: linear-gradient(180deg, #F8F3D8 0%, #E7D294 100%);
+  color: #3E6B48;
+}
+
+.hud-round-btn .egv-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* --- Desktop Top-Center Full Resource Bar (>= 768px) --- */
+.hud-stats.glass-pill {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #FFFDF7 0%, #EFE0BE 100%);
+  border: 2px solid #825D2A;
+  box-shadow:
+    0 3.5px 0 rgba(78, 54, 26, 0.4),
+    0 8px 18px rgba(48, 36, 16, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1.5px rgba(212, 175, 55, 0.45);
+  z-index: 25;
+}
+
+.stat-hud-icon {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* --- Mobile Top-Right Stacked Resource Capsules (< 768px only) --- */
+.hud-mobile-stats {
+  display: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  padding-top: 2px;
+}
+
+.m-res-pill {
+  position: relative;
+  min-width: 88px;
+  height: 27px;
+  padding: 0 10px 0 24px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #FFFDF7 0%, #EFE0BE 100%);
+  border: 2px solid #825D2A;
+  box-shadow:
+    0 2.5px 0 rgba(78, 54, 26, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(212, 175, 55, 0.4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-family: inherit;
+}
+
+.m-res-btn {
+  cursor: pointer;
+}
+
+.m-res-btn:active {
+  transform: scale(0.96);
+}
+
+.m-res-icon {
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.m-res-val {
+  font-size: 13px;
+  font-weight: 800;
+  color: #4A3316;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Dedicated Center-Top Timed Text Zone (Villager Quotes, Weather Boosts, Toasts & Mode Banner) --- */
+.hud-banner-zone {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 28px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 28;
+}
+
+.hud-banner-zone > * {
+  pointer-events: auto;
+}
+
+.hud-banner-zone .mode-banner {
+  position: static !important;
+  transform: none !important;
+  top: auto !important;
+  left: auto !important;
+  max-width: min(94vw, 1100px) !important;
+  margin: 0 auto;
+}
+
+.hud-banner-zone .villager-toast {
+  position: static !important;
+  transform: none !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: min(460px, 100%) !important;
+  max-width: 100% !important;
+  border-radius: 18px !important;
+  padding: 9px 14px !important;
+  background: linear-gradient(180deg, rgba(255, 251, 241, 0.96), rgba(244, 231, 204, 0.96)) !important;
+  border: 2px solid #825D2A !important;
+  box-shadow:
+    0 4px 0 rgba(78, 54, 26, 0.34),
+    0 10px 22px rgba(42, 30, 14, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+.hud-banner-zone .villager-toast .villager-card-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.hud-banner-zone .villager-toast .villager-quote {
+  white-space: normal !important;
+  line-height: 1.38;
+  font-size: 12.5px;
+  color: #4B361C;
+}
+
+.hud-banner-zone .toast-stack {
+  position: static !important;
+  transform: none !important;
+  top: auto !important;
+  left: auto !important;
+  bottom: auto !important;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.hud-banner-zone .toast {
+  pointer-events: auto;
+  background: linear-gradient(180deg, rgba(255, 251, 241, 0.95), rgba(243, 230, 202, 0.95));
+  border: 1.8px solid #8A6532;
+  color: #463117;
+  box-shadow: 0 3px 0 rgba(78, 54, 26, 0.3), 0 8px 18px rgba(42, 30, 14, 0.18);
+  text-align: center;
+}
+
+/* --- Left Mid-Top Circular Event Badges (Shifted Cleanly Below Timed Text Zone) --- */
+.hud-left-badges {
+  position: fixed;
+  top: 132px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  z-index: 23;
+  pointer-events: none;
+}
+
+.hud-left-badges > * {
+  pointer-events: auto;
+}
+
+.hud-circle-badge {
+  position: relative;
+  background: transparent;
+  border: none;
+  padding: 0 0 10px 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.14s ease;
+}
+
+.hud-circle-badge:hover {
+  transform: translateY(-2px);
+}
+
+.hud-circle-badge:active {
+  transform: scale(0.94);
+}
+
+.circle-badge-disc {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: 2.5px solid #825D2A;
+  box-shadow:
+    0 3.5px 0 rgba(78, 54, 26, 0.42),
+    0 6px 14px rgba(48, 34, 14, 0.25),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.92);
+}
+
+.circle-badge-disc.vip-disc {
+  background: radial-gradient(circle at 50% 42%, #FFF9DD 0%, #F4D272 68%, #D4A138 100%);
+  box-shadow:
+    0 3.5px 0 rgba(126, 86, 22, 0.5),
+    0 0 14px rgba(235, 190, 74, 0.55),
+    inset 0 0 0 2.5px rgba(255, 252, 236, 0.8);
+}
+
+.circle-badge-disc.vip-disc img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(64, 42, 12, 0.32));
+}
+
+.circle-badge-disc.rain-disc {
+  background: radial-gradient(circle at 42% 32%, #FFFFFF 0%, #D9EFFA 56%, #99C9E4 100%);
+  box-shadow:
+    0 3.5px 0 rgba(62, 92, 114, 0.45),
+    0 6px 14px rgba(48, 72, 94, 0.22),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+.circle-badge-pill {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 46px;
+  padding: 1.5px 7px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #FFFDF7, #EFE0BE);
+  border: 1.6px solid #825D2A;
+  box-shadow: 0 2px 4px rgba(52, 36, 16, 0.3);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #4B3316;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+/* Desktop hides mobile-only rain circle badge because top resource bar already shows weather */
+.rain-circle-badge {
+  display: none;
+}
+
+/* Override legacy .vip-ribbon fixed positioning cleanly */
+.hud-left-badges .vip-circle-badge {
+  position: relative !important;
+  top: auto !important;
+  right: auto !important;
+  left: auto !important;
+}
+
+/* --- Bottom-Left Collapsible Objective Compass + Semi-Transparent Goal Panel (1 row above Dock) --- */
+.hud-bottom-left {
+  position: fixed;
+  left: 12px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 23;
+  pointer-events: none;
+}
+
+.hud-bottom-left > * {
+  pointer-events: auto;
+}
+
+.obj-compass-btn {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2.5px solid #825D2A;
+  background: linear-gradient(180deg, #FFFDF7 0%, #EFE0BE 100%);
+  box-shadow:
+    0 3.5px 0 rgba(78, 54, 26, 0.44),
+    0 7px 16px rgba(48, 34, 14, 0.28),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 2px rgba(212, 175, 55, 0.5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.14s ease;
+}
+
+.obj-compass-btn:hover {
+  transform: translateY(-2px);
+}
+
+.obj-compass-btn:active {
+  transform: scale(0.94);
+}
+
+.obj-compass-icon {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.obj-red-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #F05246, #C93026);
+  border: 2px solid #FFFDF7;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 5px rgba(120, 22, 16, 0.45);
+}
+
+.hud-bottom-left .objective-tracker {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  min-width: 224px;
+  max-width: min(290px, calc(100vw - 88px));
+  padding: 7px 10px 7px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 252, 243, 0.88), rgba(244, 232, 206, 0.88));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 2px solid #8A6532;
+  box-shadow:
+    0 3.5px 0 rgba(78, 54, 26, 0.36),
+    0 8px 20px rgba(42, 30, 14, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: default;
+}
+
+.hud-bottom-left .objective-tracker.collapsed {
+  display: none !important;
+}
+
+.hud-bottom-left .objective-go-pill {
+  border: 1.5px solid #3D732E;
+  background: linear-gradient(180deg, #74C452, #4E9734);
+  color: #FFFDF7;
+  font-weight: 800;
+  font-size: 11.5px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  box-shadow: 0 2px 0 #336324, inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+  flex-shrink: 0;
+  font-family: inherit;
+}
+
+.hud-bottom-left .objective-go-pill:active {
+  transform: translateY(1px) scale(0.96);
+}
+
+/* Desktop Dev Gear stays cleanly at very bottom-left corner below objective row */
+.dev-corner-btn {
+  left: 12px !important;
+  bottom: 16px !important;
+}
+
+/* --- Mobile Portrait Responsive Rules (< 768px) --- */
+@media (max-width: 767px) {
+  .hud-stats.glass-pill {
+    display: none !important;
+  }
+
+  .hud-mobile-stats {
+    display: flex;
+  }
+
+  .hud-brand.profile-cluster .player-avatar-ring {
+    width: 60px;
+    height: 60px;
+  }
+
+  .xp-bar-shell {
+    min-width: 128px;
+    padding: 2.5px 4px 2.5px 11px;
+  }
+
+  .hud-brand.profile-cluster .xp-bar-track {
+    height: 15px;
+  }
+
+  .hud-round-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  /* Timed Text Zone sits cleanly below top-left & top-right HUD with comfortable vertical breathing room */
+  .hud-banner-zone {
+    top: calc(114px + env(safe-area-inset-top));
+    width: min(350px, calc(100vw - 24px));
+  }
+
+  /* Left VIP & Rain Circular Badges shift down cleanly beneath Timed Text Zone */
+  .hud-left-badges {
+    top: calc(194px + env(safe-area-inset-top));
+    left: 10px;
+    gap: 12px;
+  }
+
+  .rain-circle-badge:not(.hidden) {
+    display: inline-flex;
+  }
+
+  .circle-badge-disc {
+    width: 50px;
+    height: 50px;
+  }
+
+  /* Bottom-Left Compass + Expandable Semi-Transparent Goal Panel 1 row above Dock */
+  .hud-bottom-left {
+    left: 10px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+
+  .obj-compass-btn {
+    width: 50px;
+    height: 50px;
+  }
+
+  .obj-compass-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .hud-bottom-left .objective-tracker {
+    min-width: 196px;
+    max-width: calc(100vw - 80px);
+    padding: 6px 9px 6px 10px;
+  }
+
+  .hud-bottom-left .objective-text {
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  /* Hide bottom-right camera zoom pill on mobile (Pinch-to-Zoom used instead -> 0% Dock overlap!) */
+  .camera-controls {
+    display: none !important;
+  }
+
+  /* Move subtle Dev Gear to bottom-right safe spot above Dock so it never collides with Compass */
+  .dev-corner-btn {
+    left: auto !important;
+    right: 10px !important;
+    bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .hud-banner-zone .mode-banner {
+    white-space: normal !important;
+    flex-wrap: wrap !important;
+    justify-content: center;
+    padding: 7px 10px !important;
+    gap: 6px !important;
+  }
+
+  .hud-banner-zone .mode-banner-text {
+    white-space: normal;
+    text-align: center;
+    font-size: 11.5px;
+  }
+}
+
+/* =========================================================================
+   Commercial V4.5 Pure 3D UI Frames & 8 3D HUD Icons Integration
+   ========================================================================= */
+
+body {
+  font-family: ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', system-ui, sans-serif;
+}
+
+/* --- 1. 3D Sculpted Avatar Frame (ui-avatar-frame.png: Curved Ribbon + Portrait + Top-Layer Scalloped Lv Seal) --- */
+.hud-brand.profile-cluster {
+  padding-top: 0;
+  align-items: flex-start;
+}
+
+.player-avatar-frame.has-3d-frame {
+  position: relative;
+  width: 96px;
+  height: 92px;
+  flex-shrink: 0;
+  z-index: 4;
+  filter: drop-shadow(0 4px 8px rgba(48, 32, 12, 0.36));
+}
+
+.player-avatar-frame.has-3d-frame .player-avatar-ring {
+  position: absolute !important;
+  left: 17% !important;
+  top: 20% !important;
+  width: 65% !important;
+  height: 64% !important;
+  border-radius: 7px !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: #F4E8CF !important;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.player-avatar-frame.has-3d-frame .avatar-frame-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.player-avatar-frame.has-3d-frame .valley-ribbon {
+  position: absolute;
+  top: 8.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 68%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  z-index: 4;
+  filter: none;
+  pointer-events: none;
+}
+
+.player-avatar-frame.has-3d-frame .valley-title {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #4D3316;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 rgba(255, 252, 240, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Scalloped Gold Seal Lv.X positioned dead-center inside the 3D rosette (z-index 5: NEVER covered by avatar!) */
+.player-avatar-frame.has-3d-frame .level-badge {
+  position: absolute !important;
+  left: 76.5% !important;
+  top: 74.5% !important;
+  transform: translate(-50%, -50%) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  min-width: 0 !important;
+  height: auto !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  z-index: 5 !important;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #4F3212;
+  text-shadow: 0 1px 0 rgba(255, 248, 224, 0.9);
+  pointer-events: none;
+}
+
+.profile-right-col {
+  margin-left: -14px;
+  padding-top: 17px;
+  gap: 6px;
+  z-index: 2;
+}
+
+/* --- 2. 9-Slice 3D Wood+Gold+Cream Capsule (ui-pill-9slice.png) --- */
+.xp-bar-shell {
+  padding: 0 2px 0 6px;
+  min-width: 152px;
+  background: transparent !important;
+  border-style: solid !important;
+  border-width: 7px 15px !important;
+  border-image-source: url('../assets/ui/ui-pill-9slice.png') !important;
+  border-image-slice: 46 82 46 82 fill !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 3px 5px rgba(48, 32, 12, 0.30));
+}
+
+.hud-brand.profile-cluster .xp-bar-track {
+  height: 15px;
+  border-radius: 99px;
+}
+
+.profile-sub-row {
+  padding-left: 16px;
+  gap: 7px;
+}
+
+/* Desktop Top-Center Resource Pill -> 3D 9-Slice */
+.hud-stats.glass-pill {
+  top: 13px;
+  padding: 1px 6px !important;
+  background: transparent !important;
+  border-style: solid !important;
+  border-width: 9px 20px !important;
+  border-image-source: url('../assets/ui/ui-pill-9slice.png') !important;
+  border-image-slice: 46 82 46 82 fill !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 4px 8px rgba(48, 32, 12, 0.28));
+}
+
+.stat-hud-icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* Mobile Top-Right Stacked Capsules -> 3D 9-Slice */
+.m-res-pill {
+  min-width: 96px;
+  height: 31px;
+  padding: 0 4px 0 18px !important;
+  background: transparent !important;
+  border-style: solid !important;
+  border-width: 7px 14px !important;
+  border-image-source: url('../assets/ui/ui-pill-9slice.png') !important;
+  border-image-slice: 46 82 46 82 fill !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 3px 5px rgba(48, 32, 12, 0.28));
+}
+
+.m-res-icon {
+  left: -14px;
+  width: 31px;
+  height: 31px;
+}
+
+/* Timed Banner Zone: Villager Quote Card & Toasts -> 3D 9-Slice */
+.hud-banner-zone .villager-toast {
+  background: transparent !important;
+  border-style: solid !important;
+  border-width: 11px 22px !important;
+  border-image-source: url('../assets/ui/ui-pill-9slice.png') !important;
+  border-image-slice: 46 82 46 82 fill !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 2px 6px !important;
+  filter: drop-shadow(0 5px 12px rgba(42, 28, 12, 0.30));
+}
+
+.hud-banner-zone .toast {
+  background: transparent !important;
+  border-style: solid !important;
+  border-width: 9px 18px !important;
+  border-image-source: url('../assets/ui/ui-pill-9slice.png') !important;
+  border-image-slice: 46 82 46 82 fill !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 1px 6px !important;
+  color: #462F14;
+  font-weight: 700;
+  filter: drop-shadow(0 4px 8px rgba(42, 28, 12, 0.26));
+}
+
+/* Bottom-Left Expandable Objective Card -> 3D 9-Slice */
+.hud-bottom-left .objective-tracker {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-style: solid !important;
+  border-width: 10px 20px !important;
+  border-image-source: url('../assets/ui/ui-pill-9slice.png') !important;
+  border-image-slice: 46 82 46 82 fill !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 1px 4px !important;
+  filter: drop-shadow(0 5px 10px rgba(42, 28, 12, 0.28));
+}
+
+/* --- 3. 3D Circular Riveted Gold & Sky-Glass Medallions (ui-circle-gold.png & ui-circle-sky.png) --- */
+.hud-round-btn {
+  width: 36px;
+  height: 36px;
+  border: none !important;
+  box-shadow: none !important;
+  background: url('../assets/ui/ui-circle-gold.png') center / 100% 100% no-repeat !important;
+  filter: drop-shadow(0 3px 4px rgba(48, 32, 12, 0.34));
+  padding: 7px;
+}
+
+.hud-round-btn.active {
+  filter: drop-shadow(0 3px 5px rgba(186, 138, 34, 0.55));
+}
+
+.hud-round-icon {
+  width: 100%;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.circle-badge-disc {
+  width: 58px;
+  height: 58px;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 10px;
+  filter: drop-shadow(0 4px 6px rgba(48, 32, 12, 0.34));
+}
+
+.circle-badge-disc.vip-disc {
+  background: url('../assets/ui/ui-circle-gold.png') center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+}
+
+.circle-badge-disc.vip-disc img {
+  width: 38px;
+  height: 38px;
+}
+
+.circle-badge-disc.rain-disc {
+  background: url('../assets/ui/ui-circle-sky.png') center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+  padding: 11px;
+}
+
+.obj-compass-btn {
+  width: 58px;
+  height: 58px;
+  border: none !important;
+  box-shadow: none !important;
+  background: url('../assets/ui/ui-circle-gold.png') center / 100% 100% no-repeat !important;
+  filter: drop-shadow(0 4px 7px rgba(48, 32, 12, 0.36));
+  padding: 10px;
+}
+
+.obj-compass-icon {
+  width: 36px;
+  height: 36px;
+}
+
+/* --- 4. Bottom 6-Button Dock: Warm Oak 9-Slice Tray (ui-dock-tray.png) + 3D Tiles (ui-dock-tile.png) --- */
+.action-dock.icon-only.separate-tiles {
+  background: transparent !important;
+  border-style: solid !important;
+  border-width: 10px 14px !important;
+  border-image-source: url('../assets/ui/ui-dock-tray.png') !important;
+  border-image-slice: 42 46 42 46 fill !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  padding: 0 2px !important;
+  gap: 8px;
+  filter: drop-shadow(0 6px 14px rgba(36, 22, 8, 0.38));
+}
+
+.action-dock.icon-only.separate-tiles .dock-btn {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 7px;
+  border: none !important;
+  border-radius: 12px !important;
+  background: url('../assets/ui/ui-dock-tile.png') center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 2px 3px rgba(42, 26, 8, 0.34));
+  transition: transform 0.12s ease, filter 0.14s ease;
+}
+
+.action-dock.icon-only.separate-tiles .dock-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: none !important;
+  filter: drop-shadow(0 4px 6px rgba(42, 26, 8, 0.38));
+}
+
+.action-dock.icon-only.separate-tiles .dock-btn:active,
+.action-dock.icon-only.separate-tiles .dock-btn.active {
+  transform: translateY(1.5px) scale(0.95);
+  box-shadow: none !important;
+}
+
+.action-dock.icon-only.separate-tiles .dock-btn.pulse-ready {
+  animation: dockTile3dGlow 2.1s infinite ease-in-out;
+}
+
+@keyframes dockTile3dGlow {
+  0%, 100% { filter: drop-shadow(0 2px 3px rgba(42, 26, 8, 0.34)); }
+  50% { filter: drop-shadow(0 0 8px rgba(242, 198, 72, 0.85)) drop-shadow(0 2px 4px rgba(42, 26, 8, 0.36)); }
+}
+
+.action-dock.icon-only.separate-tiles .dock-icon-3d {
+  width: 38px;
+  height: 38px;
+}
+
+/* --- 5. Mobile Portrait Fine-Tuning (< 768px) --- */
+@media (max-width: 767px) {
+  .player-avatar-frame.has-3d-frame {
+    width: 84px;
+    height: 81px;
+  }
+
+  .player-avatar-frame.has-3d-frame .valley-title {
+    font-size: 8.5px;
+  }
+
+  .player-avatar-frame.has-3d-frame .level-badge {
+    font-size: 9.5px;
+  }
+
+  .profile-right-col {
+    margin-left: -12px;
+    padding-top: 14px;
+    gap: 4px;
+  }
+
+  .xp-bar-shell {
+    min-width: 122px;
+    border-width: 6px 12px !important;
+  }
+
+  .profile-sub-row {
+    padding-left: 14px;
+    gap: 6px;
+  }
+
+  .hud-round-btn {
+    width: 33px;
+    height: 33px;
+    padding: 6px;
+  }
+
+  .m-res-pill {
+    min-width: 88px;
+    height: 29px;
+    border-width: 6px 13px !important;
+  }
+
+  .m-res-icon {
+    left: -13px;
+    width: 28px;
+    height: 28px;
+  }
+
+  .hud-banner-zone {
+    top: calc(114px + env(safe-area-inset-top));
+  }
+
+  .hud-left-badges {
+    top: calc(194px + env(safe-area-inset-top));
+  }
+
+  .circle-badge-disc {
+    width: 52px;
+    height: 52px;
+    padding: 9px;
+  }
+
+  .obj-compass-btn {
+    width: 52px;
+    height: 52px;
+    padding: 9px;
+  }
+
+  .obj-compass-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .hud-bottom-left {
+    bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+
+  .dev-corner-btn {
+    bottom: calc(84px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .action-dock.icon-only.separate-tiles {
+    border-width: 8px 10px !important;
+    gap: 5px;
+  }
+
+  .action-dock.icon-only.separate-tiles .dock-btn {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    padding: 6px;
+  }
+
+  .action-dock.icon-only.separate-tiles .dock-icon-3d {
+    width: 33px;
+    height: 33px;
+  }
+}
+
+/* =========================================================================
+   Commercial V4.6 Precision Fixes (#1 Profile Size & Behind-Avatar XP, #2 Rain Icon Cap, #3 Unified Warm 9-Slice Toasts, #4 Flat 4-Rivet Oak Tray)
+   ========================================================================= */
+
+/* #1: Enlarge Top-Left Profile Cluster ~15% + XP bar emerges smoothly from BEHIND the 3D avatar frame */
+.player-avatar-frame.has-3d-frame {
+  width: 112px;
+  height: 108px;
+  z-index: 5 !important;
+}
+
+.player-avatar-frame.has-3d-frame .valley-ribbon {
+  top: 8%;
+  width: 72%;
+}
+
+.player-avatar-frame.has-3d-frame .valley-title {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.player-avatar-frame.has-3d-frame .level-badge {
+  font-size: 11.5px;
+  z-index: 6 !important;
+}
+
+.profile-right-col {
+  position: relative;
+  z-index: 1 !important;
+  margin-left: -22px !important;
+  padding-top: 22px !important;
+  gap: 7px;
+}
+
+.xp-bar-shell {
+  min-width: 170px !important;
+  padding: 0 3px 0 18px !important;
+  border-width: 7px 15px !important;
+}
+
+.hud-brand.profile-cluster .xp-bar-track {
+  height: 16px;
+}
+
+.profile-sub-row {
+  padding-left: 26px !important;
+  gap: 8px;
+}
+
+/* #2: Strictly constrain ALL icons inside Top-Center .hud-stats so 128x128 icon-rain.png NEVER stretches the bar! */
+.hud-stats.glass-pill {
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 46px !important;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  padding: 0 6px !important;
+  border-width: 8px 18px !important;
+}
+
+.hud-stats .stat-chip {
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.hud-stats .stat-icon,
+.hud-stats .stat-hud-icon {
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px;
+  min-height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hud-stats .stat-icon img,
+.hud-stats .stat-icon svg,
+.hud-stats .stat-hud-icon img,
+.hud-stats .stat-hud-icon svg {
+  width: 22px !important;
+  height: 22px !important;
+  max-width: 22px !important;
+  max-height: 22px !important;
+  object-fit: contain;
+  display: block;
+}
+
+/* #3: Unified Center-Top Timed Text Zone (.hud-banner-zone) with warm cream + wood-gold 9-Slice on ALL toasts */
+.hud-banner-zone {
+  top: 76px;
+}
+
+.hud-banner-zone .toast-item,
+.hud-banner-zone .toast-item.accent,
+.hud-banner-zone .toast-item.warn {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-style: solid !important;
+  border-width: 9px 18px !important;
+  border-image-source: url('../assets/ui/ui-pill-9slice.png') !important;
+  border-image-slice: 46 82 46 82 fill !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 1px 8px !important;
+  color: #462F14 !important;
+  font-size: 12.5px;
+  font-weight: 700 !important;
+  text-align: center;
+  filter: drop-shadow(0 4px 8px rgba(42, 28, 12, 0.28));
+}
+
+.hud-banner-zone .toast-item.warn {
+  color: #9A3824 !important;
+}
+
+.hud-left-badges {
+  top: 138px;
+}
+
+/* #4: Flat 4-Brass-Rivet Oak Board Dock Tray (9-Slice preserves all 4 corner rivets cleanly!) */
+.action-dock.icon-only.separate-tiles {
+  border-width: 14px 20px !important;
+  border-image-source: url('../assets/ui/ui-dock-tray.png') !important;
+  border-image-slice: 44 48 44 48 fill !important;
+  border-image-repeat: stretch !important;
+  padding: 0 4px !important;
+  gap: 9px;
+  filter: drop-shadow(0 7px 14px rgba(34, 20, 6, 0.42));
+}
+
+.action-dock.icon-only.separate-tiles .dock-btn {
+  filter: drop-shadow(0 4px 5px rgba(38, 22, 6, 0.44));
+}
+
+/* Mobile Portrait Adjustments (< 768px) */
+@media (max-width: 767px) {
+  .player-avatar-frame.has-3d-frame {
+    width: 96px;
+    height: 92px;
+  }
+
+  .player-avatar-frame.has-3d-frame .valley-title {
+    font-size: 8.5px;
+  }
+
+  .player-avatar-frame.has-3d-frame .level-badge {
+    font-size: 10.5px;
+  }
+
+  .profile-right-col {
+    margin-left: -18px !important;
+    padding-top: 18px !important;
+    gap: 5px;
+  }
+
+  .xp-bar-shell {
+    min-width: 136px !important;
+    padding: 0 2px 0 14px !important;
+    border-width: 6px 12px !important;
+  }
+
+  .profile-sub-row {
+    padding-left: 22px !important;
+    gap: 6px;
+  }
+
+  .hud-banner-zone {
+    top: calc(118px + env(safe-area-inset-top));
+  }
+
+  .hud-left-badges {
+    top: calc(198px + env(safe-area-inset-top));
+  }
+
+  .action-dock.icon-only.separate-tiles {
+    border-width: 11px 14px !important;
+    padding: 0 2px !important;
+    gap: 5px;
+  }
+
+  .hud-bottom-left {
+    bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+
+  .dev-corner-btn {
+    bottom: calc(88px + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* =========================================================================
+   Commercial V4.7 Precision Polish (#1-#7: 9-Slice Dialogs, FTUE/Skip, Half-Screen Stats, Mobile Dock, Curved Ribbon, Centered Lv)
+   ========================================================================= */
+
+/* #2: Universal 9-Slice applied to ALL dialogs & cards (FTUE, Splash, Confirm, Dev, Modal) */
+.ftue-bubble,
+.splash-card,
+.dev-panel,
+.modal-card {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-style: solid !important;
+  border-width: 18px !important;
+  border-image-source: url('../assets/ui/panel-frame.png') !important;
+  border-image-slice: 108 fill !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 12px 24px rgba(38, 26, 10, 0.34));
+}
+
+.splash-confirm {
+  background: transparent !important;
+  border-style: solid !important;
+  border-width: 12px !important;
+  border-image-source: url('../assets/ui/panel-frame.png') !important;
+  border-image-slice: 108 fill !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* #1 & #2: FTUE Skip Button -> 9-Slice Pill + Clean Non-Overlapping Placement */
+.ftue-skip-btn {
+  top: 14px !important;
+  right: 14px !important;
+  height: 42px !important;
+  padding: 0 10px !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-style: solid !important;
+  border-width: 8px 16px !important;
+  border-image-source: url('../assets/ui/ui-pill-9slice.png') !important;
+  border-image-slice: 46 82 46 82 fill !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: #4A3014 !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  filter: drop-shadow(0 4px 8px rgba(42, 28, 12, 0.28));
+}
+
+.ftue-bubble {
+  top: 156px !important;
+  left: 14px !important;
+  width: min(410px, calc(100vw - 28px)) !important;
+  padding: 4px 8px !important;
+}
+
+/* #3: Desktop & Half-Screen Resource Bar ALWAYS Centered & Compact (NEVER stretches to full screen!) */
+@media (min-width: 768px) {
+  .hud-stats.glass-pill {
+    position: fixed !important;
+    top: 13px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: max-content !important;
+    max-width: calc(100vw - 28px) !important;
+    margin-top: 0 !important;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1120px) {
+  .hud-stats.glass-pill {
+    padding: 0 4px !important;
+    gap: 6px !important;
+  }
+  .hud-stats .stat-chip {
+    font-size: 12px;
+    gap: 4px;
+  }
+}
+
+/* #5: Enlarge Profile & Lv. Bar Cluster + Shift VIP & Rain Badges Down Cleanly */
+.player-avatar-frame.has-3d-frame {
+  width: 124px;
+  height: 120px;
+}
+
+.profile-right-col {
+  margin-left: -24px !important;
+  padding-top: 25px !important;
+  gap: 7px;
+}
+
+.xp-bar-shell {
+  min-width: 184px !important;
+  padding: 0 4px 0 20px !important;
+}
+
+.hud-brand.profile-cluster .xp-bar-track {
+  height: 17px;
+}
+
+.profile-sub-row {
+  padding-left: 28px !important;
+  gap: 8px;
+}
+
+.hud-left-badges {
+  top: 152px !important;
+}
+
+/* #6: Curved Valley Name Following the 3D Ribbon Arc */
+.player-avatar-frame.has-3d-frame .valley-ribbon {
+  top: 3.5% !important;
+  width: 80% !important;
+  height: 28px;
+}
+
+.valley-ribbon-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+}
+
+.valley-title-curved {
+  font-family: 'Fraunces', 'Bookman Old Style', 'New York', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'WONK' 1;
+  font-style: normal;
+  font-size: 16.5px;
+  font-weight: 700;
+  fill: #4A3014;
+  letter-spacing: 0.01em;
+  paint-order: stroke;
+  stroke: rgba(255, 252, 240, 0.78);
+  stroke-width: 1px;
+}
+
+/* #7: Lock Lv.X Text Dead-Center Inside the Scalloped Gold Rosette (Elegant British Cursive Font) */
+.player-avatar-frame.has-3d-frame .level-badge {
+  left: 77.5% !important;
+  top: 73.5% !important;
+  width: 34px !important;
+  height: 22px !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+  text-align: center !important;
+  transform: translate(-50%, -50%) !important;
+  font-family: 'Lucida Calligraphy', 'Apple Chancery', 'Segoe Script', 'Palatino Linotype', 'Book Antiqua', Georgia, serif !important;
+  font-style: italic !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+}
+
+/* #1, #4, #5 Mobile Portrait Precision (< 768px) */
+@media (max-width: 767px) {
+  .player-avatar-frame.has-3d-frame {
+    width: 106px;
+    height: 102px;
+  }
+
+  .valley-title-curved {
+    font-size: 16px;
+  }
+
+  .player-avatar-frame.has-3d-frame .level-badge {
+    font-size: 9.5px !important;
+    width: 30px !important;
+    height: 18px !important;
+  }
+
+  .profile-right-col {
+    margin-left: -20px !important;
+    padding-top: 20px !important;
+    gap: 5px;
+  }
+
+  .xp-bar-shell {
+    min-width: 142px !important;
+    padding: 0 3px 0 16px !important;
+  }
+
+  .hud-banner-zone {
+    top: calc(126px + env(safe-area-inset-top)) !important;
+  }
+
+  .hud-left-badges {
+    top: calc(210px + env(safe-area-inset-top)) !important;
+  }
+
+  /* FTUE Skip sits cleanly BELOW the 3 stacked mobile resource capsules; Bubble sits cleanly below Skip */
+  .ftue-skip-btn {
+    top: calc(122px + env(safe-area-inset-top)) !important;
+    right: 10px !important;
+    height: 36px !important;
+    padding: 0 8px !important;
+    font-size: 11.5px !important;
+    border-width: 6px 13px !important;
+  }
+
+  .ftue-bubble {
+    top: calc(164px + env(safe-area-inset-top)) !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+    border-width: 14px !important;
+    padding: 2px 6px !important;
+  }
+
+  /* #4: Keep Mobile 6-Dock Tiles Perfectly Square & Centered (NEVER stretched wide!) */
+  .hud-bottom {
+    width: 100%;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  .action-dock.icon-only.separate-tiles {
+    width: max-content !important;
+    max-width: calc(100vw - 10px) !important;
+    margin: 0 auto !important;
+    justify-content: center !important;
+    border-width: 10px 12px !important;
+    padding: 0 2px !important;
+    gap: 5px !important;
+  }
+
+  .action-dock.icon-only.separate-tiles .dock-btn {
+    flex: 0 0 46px !important;
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px !important;
+    min-height: 46px !important;
+    aspect-ratio: 1 / 1 !important;
+    padding: 6px !important;
+  }
+
+  .action-dock.icon-only.separate-tiles .dock-icon-3d {
+    width: 32px !important;
+    height: 32px !important;
+  }
 }

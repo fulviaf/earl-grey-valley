@@ -179,46 +179,122 @@
     syncVillagers(state);
   }
 
-  function syncVillagers(state, spawnNear) {
-    const stats = EGV.STATE.getPopulationStats(state);
-    // Visible townsfolk scale 1:1 with actual population (up to 30 lively villagers!)
-    const target = Math.min(30, Math.max(4, stats.pop));
-    const coats = ['#5D8B8E', '#B76F58', '#6B8A73', '#8478A3', '#B89755', '#5E7A85', '#A96C7B', '#4F7A6D'];
-    const hats = ['#424B4F', '#F5EFE2', '#7B5F4D', '#4E6B56', '#B36E58'];
+  let visitorSpawnTimer = 4.5;
 
-    const existingBubbles = state.villagers.filter(function (x) { return x.hasBubble; }).length;
-    let bubblesAssigned = existingBubbles;
-
-    while (state.villagers.length < target) {
-      const idx = villagerUid++;
-      const startPos = spawnNear
-        ? { gx: spawnNear.gx + (Math.random() - 0.5) * 1.2, gy: spawnNear.gy + 1.9 + Math.random() * 0.5 }
-        : pickWalkTarget(state);
-      const nextTarget = pickWalkTarget(state);
-      // Start with at most 1 quiet speech bubble across the entire valley
-      const giveInitBubble = bubblesAssigned < 1 && state.villagers.length === 1;
-      if (giveInitBubble) bubblesAssigned++;
-      state.villagers.push({
-        id: 'v-' + idx,
-        name: EGV.DATA.CUSTOMER_NAMES[idx % EGV.DATA.CUSTOMER_NAMES.length],
-        gx: Math.max(4.2, Math.min(14.5, startPos.gx)),
-        gy: Math.max(4.2, Math.min(14.8, startPos.gy)),
-        tx: nextTarget.gx,
-        ty: nextTarget.gy,
-        speed: 0.44 + Math.random() * 0.24,
-        mode: Math.random() < 0.35 ? 'idle' : 'walk',
-        idleTimer: 1.5 + Math.random() * 3.5,
-        facing: Math.random() < 0.5 ? 1 : -1,
-        walkCycle: Math.random() * Math.PI * 2,
-        phase: Math.random() * Math.PI * 2,
-        coatColor: coats[idx % coats.length],
-        hatColor: hats[idx % hats.length],
-        hasBubble: giveInitBubble,
-        bubbleTimer: giveInitBubble ? 15 : 22 + Math.random() * 28,
-      });
+  function getAvailableVisitorVariants(state) {
+    const all = (EGV.ASSETS && EGV.ASSETS.getVillagerVariantIds)
+      ? EGV.ASSETS.getVillagerVariantIds()
+      : ['villager-gentleman', 'villager-lady', 'villager-baker', 'villager-gardener'];
+    const used = {};
+    for (let i = 0; i < state.villagers.length; i++) {
+      if (state.villagers[i].spriteId) used[state.villagers[i].spriteId] = true;
     }
-    if (state.villagers.length > target) {
-      state.villagers.length = target;
+    return {
+      maxCap: all.length,
+      free: all.filter(function (id) { return !used[id]; }),
+    };
+  }
+
+  function isDoorstepTileClear(state, gx, gy) {
+    const ix = Math.floor(gx);
+    const iy = Math.floor(gy);
+    if (!EGV.STATE.isTileUnlocked(state, ix, iy)) return false;
+    if (EGV.STATE.isRiverTile(ix, iy) || EGV.STATE.isBridgeTile(ix, iy)) return false;
+    const occ = EGV.STATE.getBuildingAt(state, ix, iy);
+    return !occ || occ.typeId === 'cobblestone-path';
+  }
+
+  function pickDoorstepSpot(state, preferBuilding) {
+    const busyBldgs = {};
+    for (let i = 0; i < state.villagers.length; i++) {
+      if (state.villagers[i].buildingUid) busyBldgs[state.villagers[i].buildingUid] = true;
+    }
+    const candidates = state.buildings.filter(function (b) {
+      if (busyBldgs[b.uid]) return false;
+      const def = EGV.DATA.BUILDINGS[b.typeId];
+      if (!def) return false;
+      return def.category === 'housing' || def.category === 'workshop' || def.category === 'community';
+    });
+    if (!candidates.length) return null;
+
+    // Shuffle candidates (putting preferBuilding first if provided) and pick the first one with a genuinely clear doorstep tile
+    const ordered = candidates.slice().sort(function () { return Math.random() - 0.5; });
+    if (preferBuilding) {
+      const idx = ordered.findIndex(function (b) { return b.gx === preferBuilding.gx && b.gy === preferBuilding.gy; });
+      if (idx > 0) {
+        const picked = ordered.splice(idx, 1)[0];
+        ordered.unshift(picked);
+      }
+    }
+
+    for (let c = 0; c < ordered.length; c++) {
+      const chosen = ordered[c];
+      const def = EGV.DATA.BUILDINGS[chosen.typeId];
+      const sz = def ? def.size : 2;
+      // Check 4 clear doorstep spots around the building (front-south, front-east, south-left, east-top)
+      const spots = [
+        { doorGx: chosen.gx + sz * 0.52, doorGy: chosen.gy + sz - 0.12, standGx: chosen.gx + sz * 0.58, standGy: chosen.gy + sz + 0.42 },
+        { doorGx: chosen.gx + sz - 0.12, doorGy: chosen.gy + sz * 0.52, standGx: chosen.gx + sz + 0.42, standGy: chosen.gy + sz * 0.58 },
+        { doorGx: chosen.gx + 0.35, doorGy: chosen.gy + sz - 0.12, standGx: chosen.gx + 0.35, standGy: chosen.gy + sz + 0.42 },
+        { doorGx: chosen.gx + sz - 0.12, doorGy: chosen.gy + 0.45, standGx: chosen.gx + sz + 0.42, standGy: chosen.gy + 0.45 },
+      ];
+      for (let s = 0; s < spots.length; s++) {
+        const sp = spots[s];
+        if (isDoorstepTileClear(state, sp.standGx, sp.standGy)) {
+          return {
+            buildingUid: chosen.uid,
+            doorGx: sp.doorGx,
+            doorGy: sp.doorGy,
+            standGx: sp.standGx,
+            standGy: sp.standGy,
+            facing: (sp.standGx - sp.doorGx) - (sp.standGy - sp.doorGy) >= 0 ? 1 : -1,
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  function spawnDoorstepVisitor(state, preferBuilding) {
+    const info = getAvailableVisitorVariants(state);
+    if (state.villagers.length >= info.maxCap || !info.free.length) return false;
+    const spot = pickDoorstepSpot(state, preferBuilding);
+    if (!spot) return false;
+
+    const idx = villagerUid++;
+    const spriteId = info.free[Math.floor(Math.random() * info.free.length)];
+    state.villagers.push({
+      id: 'v-' + idx,
+      spriteId: spriteId,
+      name: EGV.DATA.CUSTOMER_NAMES[idx % EGV.DATA.CUSTOMER_NAMES.length],
+      buildingUid: spot.buildingUid,
+      doorGx: spot.doorGx,
+      doorGy: spot.doorGy,
+      standGx: spot.standGx,
+      standGy: spot.standGy,
+      gx: spot.doorGx,
+      gy: spot.doorGy,
+      facing: spot.facing,
+      visitState: 'entering',
+      stateTimer: 0,
+      waitLimit: 45,
+      alpha: 0,
+      happyJump: 0,
+      walkCycle: 0,
+      phase: Math.random() * Math.PI * 2,
+      hasBubble: false,
+    });
+    return true;
+  }
+
+  function syncVillagers(state, spawnNear) {
+    // Strip any legacy roaming villagers from older saves (no visitState) so streets stay clean
+    state.villagers = (state.villagers || []).filter(function (v) {
+      return Boolean(v && v.visitState);
+    });
+    // When a new house/building is placed (or on fresh start with 0 visitors), invite 1 doorstep visitor immediately
+    if (spawnNear || state.villagers.length === 0) {
+      spawnDoorstepVisitor(state, spawnNear || null);
     }
   }
 
@@ -276,7 +352,7 @@
         if (EGV.JUICE) {
           EGV.JUICE.triggerBuildingPop(b);
           EGV.JUICE.spawnBurst(b.gx + 0.5, b.gy + 0.5, [crop.color, '#D4AF37', '#FAF8F5'], 9);
-          EGV.JUICE.flyIconFromGrid(b.gx + 0.5, b.gy + 0.5, crop.id, '#crop-bar', 'sage');
+          EGV.JUICE.flyIconFromGrid(b.gx + 0.5, b.gy + 0.5, crop.id, '#btn-open-storage', 'sage');
         }
         checkLevelUp(state);
         emitEvent('harvested', { uid: b.uid, cropId: crop.id, gx: b.gx, gy: b.gy });
@@ -638,41 +714,47 @@
     return true;
   }
 
-  function placeNewBuilding(state, typeId, gx, gy) {
+  function placeNewBuilding(state, typeId, gx, gy, opts) {
     const def = EGV.DATA.BUILDINGS[typeId];
     if (!def) return false;
-    if (def.vipExclusive && !(state.vip && state.vip.conservatoryUnlocked)) {
-      notify('完成一次「皇家熱氣球 VIP 限時委託」即可解鎖此限定建築！', 'warn');
-      return false;
-    }
-    if (def.unlockLevel > state.level) {
-      notify('該建築將於 Lv.' + def.unlockLevel + ' 解鎖。', 'warn');
-      return false;
-    }
-    const stats = EGV.STATE.getPopulationStats(state);
-    if (typeId === 'farmland' && stats.farmCount >= stats.maxFarms) {
-      notify('農田數量已達當前人口上限（' + stats.maxFarms + ' 塊），請先建造小屋提升人口！', 'warn');
-      return false;
-    }
-    const count = EGV.STATE.getBuildingCount(state, typeId);
-    if (count >= def.maxCount) {
-      notify(def.name + '已達建造數量上限（' + def.maxCount + '）。', 'warn');
-      return false;
-    }
-    const cost = EGV.STATE.getBuildingCost(state, typeId);
-    if (state.coins < cost) {
-      notify('金幣不足，建造 ' + def.name + ' 需要 ' + cost + ' 金幣。', 'warn');
-      return false;
+    const isDevFree = !!(opts && opts.devFree);
+    if (!isDevFree) {
+      if (def.vipExclusive && !(state.vip && state.vip.conservatoryUnlocked)) {
+        notify('完成一次「皇家熱氣球 VIP 限時委託」即可解鎖此限定建築！', 'warn');
+        return false;
+      }
+      if (def.unlockLevel > state.level) {
+        notify('該建築將於 Lv.' + def.unlockLevel + ' 解鎖。', 'warn');
+        return false;
+      }
+      const stats = EGV.STATE.getPopulationStats(state);
+      if (typeId === 'farmland' && stats.farmCount >= stats.maxFarms) {
+        notify('農田數量已達當前人口上限（' + stats.maxFarms + ' 塊），請先建造小屋提升人口！', 'warn');
+        return false;
+      }
+      const count = EGV.STATE.getBuildingCount(state, typeId);
+      if (count >= def.maxCount) {
+        notify(def.name + '已達建造數量上限（' + def.maxCount + '）。', 'warn');
+        return false;
+      }
+      const cost = EGV.STATE.getBuildingCost(state, typeId);
+      if (state.coins < cost) {
+        notify('金幣不足，建造 ' + def.name + ' 需要 ' + cost + ' 金幣。', 'warn');
+        return false;
+      }
     }
     if (!EGV.STATE.canPlaceBuilding(state, typeId, gx, gy)) {
       notify('該地塊無法放置（請選擇已解鎖且非溪流的空草地）。', 'warn');
       return false;
     }
 
+    const cost = isDevFree ? 0 : EGV.STATE.getBuildingCost(state, typeId);
     state.coins -= cost;
     const inst = EGV.STATE.createBuildingInstance(state, typeId, gx, gy);
     state.buildings.push(inst);
-    state.xp += Math.max(4, Math.round(cost * 0.06));
+    if (!isDevFree) {
+      state.xp += Math.max(4, Math.round(cost * 0.06));
+    }
     EGV.AUDIO.playPlace();
     if (EGV.JUICE) {
       EGV.JUICE.triggerBuildingPop(inst);
@@ -751,12 +833,39 @@
     return true;
   }
 
+  function removeBuildingsBatch(state, uids) {
+    if (!Array.isArray(uids) || !uids.length) return 0;
+    let removed = 0;
+    let totalRefund = 0;
+    for (let i = state.buildings.length - 1; i >= 0; i--) {
+      const b = state.buildings[i];
+      if (uids.indexOf(b.uid) !== -1) {
+        const def = EGV.DATA.BUILDINGS[b.typeId];
+        state.buildings.splice(i, 1);
+        const refund = def ? Math.max(5, Math.round(def.cost * 0.5)) : 5;
+        totalRefund += refund;
+        removed++;
+        if (EGV.JUICE) {
+          EGV.JUICE.spawnBurst(b.gx + ((def && def.size) || 1) * 0.5, b.gy + ((def && def.size) || 1) * 0.5, ['#C87D65', '#D4AF37', '#FAF8F5'], 6);
+        }
+      }
+    }
+    if (removed > 0) {
+      state.coins += totalRefund;
+      EGV.AUDIO.playPop();
+      syncVillagers(state);
+      notify('已批次拆除 ' + removed + ' 項物件（退還 ' + totalRefund + ' 金幣）。', 'accent');
+      emitChange();
+    }
+    return removed;
+  }
+
   function tapVillagerBubble(state, villager) {
     if (!villager || !villager.hasBubble) return false;
     villager.hasBubble = false;
-    villager.bubbleTimer = 30 + Math.random() * 20;
-    villager.mode = 'idle';
-    villager.idleTimer = 2.2;
+    villager.visitState = 'happy';
+    villager.stateTimer = 0;
+    villager.happyJump = 0;
 
     const quotes = EGV.DATA.VILLAGER_QUOTES;
     const quote = quotes[Math.floor(Math.random() * quotes.length)];
@@ -776,8 +885,8 @@
     }
 
     EGV.AUDIO.playCoin();
-    if (EGV.JUICE) {
-      EGV.JUICE.flyIconFromGrid(villager.gx, villager.gy, giveTicket ? 'ticket' : 'coin', giveTicket ? '#hud-tickets' : '#stat-chip-coins', giveTicket ? 'aqua' : 'gold');
+    if (EGV.JUICE && EGV.JUICE.spawnVillagerRewardFX) {
+      EGV.JUICE.spawnVillagerRewardFX(villager.gx, villager.gy, giveTicket);
     }
     if (onVillagerQuote) {
       onVillagerQuote(villager.name, quote, rewardText);
@@ -887,67 +996,70 @@
       }
     }
 
-    // Keep visible townsfolk dynamically synced with current population
+    // Event-triggered Hay Day-style Doorstep Visitors (dynamic cap = loaded villager variants, zero duplicates)
     const popStats = EGV.STATE.getPopulationStats(state);
-    const expectedVillagers = Math.min(30, Math.max(4, popStats.pop));
-    if (state.villagers.length !== expectedVillagers) {
-      syncVillagers(state);
-    }
-
-    // Villager natural walk & pause behavior + strict global speech bubble cap (max 1-2)
-    let activeBubbleCount = 0;
-    for (let i = 0; i < state.villagers.length; i++) {
-      if (state.villagers[i].hasBubble) activeBubbleCount++;
-    }
-    const maxBubbles = state.villagers.length >= 14 ? 2 : 1;
-
-    for (let i = 0; i < state.villagers.length; i++) {
-      const v = state.villagers[i];
-      if (!v.mode) v.mode = 'walk';
-
-      if (v.mode === 'idle') {
-        v.idleTimer = (v.idleTimer || 0) - dt;
-        if (v.idleTimer <= 0) {
-          const next = pickWalkTarget(state);
-          v.tx = next.gx;
-          v.ty = next.gy;
-          v.mode = 'walk';
-        }
-      } else {
-        const dx = v.tx - v.gx;
-        const dy = v.ty - v.gy;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 0.14) {
-          // Pause naturally to enjoy the scenery before walking again
-          v.mode = 'idle';
-          v.idleTimer = 2.6 + Math.random() * 3.8;
-        } else {
-          const stepDist = Math.min(dist, (v.speed || 0.55) * dt);
-          const vx = (dx / dist) * stepDist;
-          const vy = (dy / dist) * stepDist;
-          v.gx += vx;
-          v.gy += vy;
-          v.walkCycle = (v.walkCycle || 0) + dt * 6.8;
-          // Screen-space horizontal facing direction (iso x = gx - gy)
-          const screenDx = vx - vy;
-          if (Math.abs(screenDx) > 0.0005) {
-            v.facing = screenDx >= 0 ? 1 : -1;
-          }
-        }
+    const vInfo = getAvailableVisitorVariants(state);
+    if (state.villagers.length < vInfo.maxCap) {
+      visitorSpawnTimer -= dt;
+      if (visitorSpawnTimer <= 0) {
+        spawnDoorstepVisitor(state, null);
+        // Frequency scales gently upward with town population
+        const popBonus = Math.min(7, (popStats.pop || 4) * 0.25);
+        visitorSpawnTimer = Math.max(7, 16 - popBonus + Math.random() * 7);
       }
+    }
 
-      v.bubbleTimer -= dt;
-      if (v.bubbleTimer <= 0) {
-        if (v.hasBubble) {
-          v.hasBubble = false;
-          activeBubbleCount = Math.max(0, activeBubbleCount - 1);
-          v.bubbleTimer = 28 + Math.random() * 22;
-        } else if (activeBubbleCount < maxBubbles) {
+    for (let i = state.villagers.length - 1; i >= 0; i--) {
+      const v = state.villagers[i];
+      if (!v.visitState) {
+        state.villagers.splice(i, 1);
+        continue;
+      }
+      v.stateTimer = (v.stateTimer || 0) + dt;
+
+      if (v.visitState === 'entering') {
+        const dur = 0.85;
+        const t = Math.min(1, v.stateTimer / dur);
+        const ease = 1 - Math.pow(1 - t, 2);
+        v.gx = v.doorGx + (v.standGx - v.doorGx) * ease;
+        v.gy = v.doorGy + (v.standGy - v.doorGy) * ease;
+        v.alpha = ease;
+        v.walkCycle = (v.walkCycle || 0) + dt * 7.5;
+        if (t >= 1) {
+          v.visitState = 'waiting';
+          v.stateTimer = 0;
+          v.alpha = 1;
           v.hasBubble = true;
-          activeBubbleCount += 1;
-          v.bubbleTimer = 15;
-        } else {
-          v.bubbleTimer = 14 + Math.random() * 16;
+        }
+      } else if (v.visitState === 'waiting') {
+        v.alpha = 1;
+        if (v.stateTimer >= (v.waitLimit || 45)) {
+          v.hasBubble = false;
+          v.visitState = 'leaving';
+          v.stateTimer = 0;
+          v.facing = -v.facing;
+        }
+      } else if (v.visitState === 'happy') {
+        const dur = 0.62;
+        const t = Math.min(1, v.stateTimer / dur);
+        v.happyJump = t;
+        v.alpha = 1;
+        if (t >= 1) {
+          v.happyJump = 0;
+          v.visitState = 'leaving';
+          v.stateTimer = 0;
+          v.facing = -v.facing;
+        }
+      } else if (v.visitState === 'leaving') {
+        const dur = 0.85;
+        const t = Math.min(1, v.stateTimer / dur);
+        const ease = t * t;
+        v.gx = v.standGx + (v.doorGx - v.standGx) * ease;
+        v.gy = v.standGy + (v.doorGy - v.standGy) * ease;
+        v.alpha = Math.max(0, 1 - t);
+        v.walkCycle = (v.walkCycle || 0) + dt * 7.5;
+        if (t >= 1) {
+          state.villagers.splice(i, 1);
         }
       }
     }
@@ -1000,6 +1112,7 @@
     rotateBuilding: rotateBuilding,
     moveBuildingsBatch: moveBuildingsBatch,
     removeBuilding: removeBuilding,
+    removeBuildingsBatch: removeBuildingsBatch,
     removeDecor: removeBuilding,
     tapVillagerBubble: tapVillagerBubble,
     checkLevelUp: checkLevelUp,

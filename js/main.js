@@ -34,7 +34,7 @@
     EGV.UI.init(getState, replaceState);
     EGV.JUICE.init();
     EGV.FTUE.init(getState);
-    EGV.DEV.init(getState);
+    EGV.DEV.init(getState, replaceState);
 
     EGV.SIM.setCallbacks({
       onNotify: function (msg, tone) {
@@ -78,6 +78,11 @@
       },
       onBuildingInfo: function (def) {
         EGV.UI.showToast(def.name + '：' + def.desc);
+      },
+      onCropBarContext: function (show) {
+        if (EGV.UI && EGV.UI.setCropBarOpen) {
+          EGV.UI.setCropBarOpen(show);
+        }
       },
     });
 
@@ -129,11 +134,14 @@
   function loop(now) {
     const dt = Math.min(0.1, Math.max(0.001, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
+    const paused = EGV.DEV && EGV.DEV.isPaused && EGV.DEV.isPaused();
 
-    EGV.SIM.step(state, dt);
-    if (EGV.VIP) EGV.VIP.step(state, dt);
-    if (EGV.JUICE) EGV.JUICE.step(state, dt);
-    EGV.RENDERER.render(state, EGV.INPUT.interaction, dt);
+    if (!paused) {
+      EGV.SIM.step(state, dt);
+      if (EGV.VIP) EGV.VIP.step(state, dt);
+      if (EGV.JUICE) EGV.JUICE.step(state, dt);
+    }
+    EGV.RENDERER.render(state, EGV.INPUT.interaction, paused ? 0 : dt);
 
     if (EGV.FTUE.isActive()) {
       EGV.FTUE.updateSpotlightPosition();

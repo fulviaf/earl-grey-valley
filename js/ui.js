@@ -13,6 +13,9 @@
   let activeSourceHint = null; // { itemId }
   let activeCraftingGoal = null; // { itemId, sourceLabel, neededQty }
   let lastStorageWarnAt = 0;
+  let isPointerDownInModal = false;
+  let lastModalSignature = '';
+  let isObjectiveExpanded = global.innerWidth >= 768;
 
   const els = {};
 
@@ -22,8 +25,10 @@
 
     // Cache DOM refs
     els.level = document.getElementById('hud-level');
+    els.avatarSlot = document.getElementById('hud-avatar-slot');
     els.title = document.getElementById('hud-title');
     els.xpFill = document.getElementById('hud-xp-fill');
+    els.xpText = document.getElementById('hud-xp-text');
     els.milestoneDot = document.getElementById('hud-milestone-dot');
     els.coins = document.getElementById('hud-coins');
     els.pop = document.getElementById('hud-pop');
@@ -62,13 +67,27 @@
     els.editBtn = document.getElementById('btn-toggle-edit');
     els.objectiveTracker = document.getElementById('objective-tracker');
     els.objectiveText = document.getElementById('objective-text');
+    els.objectiveBarFill = document.getElementById('objective-bar-fill');
+    els.hudBottomLeft = document.getElementById('hud-bottom-left');
+    els.objToggleBtn = document.getElementById('btn-objective-toggle');
+    els.objGoBtn = document.getElementById('btn-objective-go');
+    els.objDot = document.getElementById('objective-dot');
     els.vipRibbon = document.getElementById('vip-ribbon');
     els.vipRibbonTimer = document.getElementById('vip-ribbon-timer');
+    els.vipIconSlot = document.getElementById('vip-ribbon-icon-slot');
+    els.rainBadge = document.getElementById('hud-rain-badge');
+    els.mCoins = document.getElementById('hud-m-coins');
+    els.mTickets = document.getElementById('hud-m-tickets');
+    els.mPop = document.getElementById('hud-m-pop');
+    els.mPopBtn = document.getElementById('stat-chip-m-pop');
 
     // Inject pure thin-line SVG icons into static placeholders
     document.querySelectorAll('[data-icon]').forEach(function (node) {
       node.innerHTML = EGV.ICONS.get(node.getAttribute('data-icon'));
     });
+
+    // Inject rich 3D-styled HUD icons (auto-upgrades to 3D PNG once placed in ./assets/ui/)
+    refreshHud3dIcons();
 
     bindControls();
     renderCropBar();
@@ -108,10 +127,47 @@
     document.getElementById('btn-open-storage').addEventListener('click', function () {
       openModal('storage');
     });
-    document.getElementById('btn-save-menu').addEventListener('click', function () {
+    document.getElementById('btn-save-menu').addEventListener('click', function (e) {
+      e.stopPropagation();
       openModal('settings');
     });
-    els.objectiveTracker.addEventListener('click', handleObjectiveClick);
+    if (els.objToggleBtn) {
+      els.objToggleBtn.addEventListener('click', function () {
+        isObjectiveExpanded = !isObjectiveExpanded;
+        updateObjectiveTracker();
+      });
+    }
+    if (els.objGoBtn) {
+      els.objGoBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        handleObjectiveClick();
+        if (global.innerWidth < 768) {
+          isObjectiveExpanded = false;
+          updateObjectiveTracker();
+        }
+      });
+    }
+    if (els.rainBadge) {
+      els.rainBadge.addEventListener('click', function () {
+        showToast('山谷細雨滋潤中 · 所有農作物生長加速 +20%！');
+      });
+    }
+    if (els.mPopBtn) {
+      els.mPopBtn.addEventListener('click', function () {
+        const st = getState();
+        const pStats = EGV.STATE.getPopulationStats(st);
+        showToast('山谷居民 ' + pStats.pop + ' / ' + pStats.maxPop + ' 人 · 幸福度 ' + pStats.happiness + '（提升訂單金幣獎勵）');
+      });
+    }
+    const canvasEl = document.getElementById('game-canvas');
+    if (canvasEl) {
+      canvasEl.addEventListener('pointerdown', function () {
+        if (global.innerWidth < 768 && isObjectiveExpanded) {
+          isObjectiveExpanded = false;
+          updateObjectiveTracker();
+        }
+      });
+    }
     els.vipRibbon.addEventListener('click', function () {
       EGV.RENDERER.panToGrid(3.5, 7.6);
       openModal('vip');
@@ -124,9 +180,13 @@
         EGV.INPUT.setMode('edit');
       }
     });
-    els.audioBtn.addEventListener('click', function () {
+    els.audioBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
       const on = EGV.AUDIO.toggle();
-      els.audioIcon.innerHTML = EGV.ICONS.get(on ? 'soundOn' : 'soundOff');
+      const iconId = on ? 'icon-sound-on' : 'icon-sound-off';
+      els.audioIcon.setAttribute('data-hud-icon', iconId);
+      els.audioIcon.removeAttribute('data-hud-applied');
+      els.audioIcon.innerHTML = EGV.ICONS.getHud(iconId);
       els.audioBtn.classList.toggle('active', on);
       showToast(on ? '已開啟英倫八音盒背景音樂與音效' : '已靜音');
     });
@@ -151,6 +211,22 @@
         else if (EGV.INPUT.interaction.mode !== 'normal') EGV.INPUT.setMode('normal');
       }
     });
+
+    // Track pointer state inside modal so background timer refreshes NEVER destroy a button mid-click (#6)!
+    els.modalBody.addEventListener('pointerdown', function () { isPointerDownInModal = true; });
+    global.addEventListener('pointerup', function () { isPointerDownInModal = false; });
+    global.addEventListener('pointercancel', function () { isPointerDownInModal = false; });
+
+    // #4: Smooth desktop mouse-wheel horizontal scroll inside bottom-sheet card drawers
+    els.modalBody.addEventListener('wheel', function (e) {
+      if (!els.modalOverlay.classList.contains('bottom-sheet')) return;
+      const scroller = els.modalBody.querySelector('.card-grid-2');
+      if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        scroller.scrollLeft += e.deltaY * 1.1;
+        e.preventDefault();
+      }
+    }, { passive: false });
 
     // Event delegation inside modal body for snappy, leak-free interactivity
     els.modalBody.addEventListener('click', handleModalAction);
@@ -237,7 +313,7 @@
             : '批次搬移（' + count + ' 項）：點擊目標左上角草地即可整批搬移！';
         } else {
           els.modeBannerText.textContent = count > 0
-            ? '多選模式：已選取 ' + count + ' 項物件（繼續點選增減，或按「移動已選」）'
+            ? '多選模式：已選取 ' + count + ' 項物件（繼續點選增減，或按「移動／刪除已選」）'
             : '多選模式：連續點擊多個農田／建築／石板加入選取，或一鍵全選農田';
         }
 
@@ -246,7 +322,8 @@
             ? '<button class="btn btn-sm btn-primary" id="btn-confirm-batch"' + (!batchValid ? ' disabled' : '') + '>確認整批搬移</button>'
             : '') +
           (!interaction.batchMoving && count > 0
-            ? '<button class="btn btn-sm btn-primary" id="btn-start-batch">移動已選 (' + count + ')</button>'
+            ? '<button class="btn btn-sm btn-primary" id="btn-start-batch">移動已選 (' + count + ')</button>' +
+              '<button class="btn btn-sm btn-danger" id="btn-del-batch">刪除已選 (' + count + ')</button>'
             : '') +
           '<button class="btn btn-sm" id="btn-select-all-farms">全選農田</button>' +
           (count > 0 ? '<button class="btn btn-sm" id="btn-clear-sel">清空選取</button>' : '') +
@@ -261,6 +338,15 @@
         const startBatchBtn = document.getElementById('btn-start-batch');
         if (startBatchBtn) {
           startBatchBtn.addEventListener('click', function () { EGV.INPUT.startBatchMove(); });
+        }
+        const delBatchBtn = document.getElementById('btn-del-batch');
+        if (delBatchBtn) {
+          delBatchBtn.addEventListener('click', function () {
+            const removed = EGV.SIM.removeBuildingsBatch(getState(), interaction.selectedUids);
+            if (removed > 0) {
+              EGV.INPUT.clearSelection();
+            }
+          });
         }
         document.getElementById('btn-select-all-farms').addEventListener('click', function () {
           EGV.INPUT.selectAllOfType('farmland');
@@ -328,9 +414,13 @@
       } else {
         els.modeBannerText.textContent = '自由佈置模式：點擊建築進行搬移／90° 轉向，或切換多選整批移動農田';
         els.modeBannerActions.innerHTML =
+          '<button class="btn btn-sm ' + (interaction.xray ? 'btn-gold' : '') + '" id="btn-toggle-xray">' + (interaction.xray ? '關閉透視' : '透明透視') + '</button>' +
           '<button class="btn btn-sm" id="btn-toggle-multi">' + EGV.ICONS.get('multiselect') + '多選移動</button>' +
           '<button class="btn btn-sm" id="btn-quick-farms">全選農田</button>' +
           '<button class="btn btn-sm btn-primary" id="btn-finish-edit">完成佈置</button>';
+        document.getElementById('btn-toggle-xray').addEventListener('click', function () {
+          EGV.INPUT.toggleXray();
+        });
         document.getElementById('btn-toggle-multi').addEventListener('click', function () {
           EGV.INPUT.toggleMultiSelect();
         });
@@ -341,6 +431,19 @@
           EGV.INPUT.setMode('normal');
         });
       }
+    }
+  }
+
+  function isCropBarOpen() {
+    return Boolean(els.cropBarWrap && !els.cropBarWrap.classList.contains('contextual-hidden'));
+  }
+
+  function setCropBarOpen(show) {
+    if (!els.cropBarWrap) return;
+    els.cropBarWrap.classList.toggle('contextual-hidden', !show);
+    if (show && global.innerWidth < 768 && isObjectiveExpanded) {
+      isObjectiveExpanded = false;
+      updateObjectiveTracker();
     }
   }
 
@@ -355,17 +458,18 @@
       const locked = lvLocked || !owned;
       const active = owned && state.selectedCrop === cid;
       const stock = state.silo[cid] || 0;
-      const subText = lvLocked
-        ? 'Lv.' + c.unlockLevel
-        : (!owned ? c.seedCost + '幣購買' : c.growTime + 's · ' + stock);
+      const cropUrl = EGV.ASSETS && EGV.ASSETS.getPreviewUrl ? EGV.ASSETS.getPreviewUrl('crop', cid) : null;
+      const thumbHtml = cropUrl
+        ? '<img class="crop-icon-3d" src="' + cropUrl + '" alt="' + c.shortName + '" />'
+        : EGV.ICONS.get(cid);
+      const badgeText = lvLocked ? 'Lv.' + c.unlockLevel : (!owned ? '🔒' : String(stock));
       html +=
-        '<button class="crop-pill' +
+        '<button class="crop-pill crop-icon-only' +
         (active ? ' active' : '') +
         (locked ? ' locked' : '') +
-        '" data-crop="' + cid + '" title="' + c.name + (owned ? '（成長 ' + c.growTime + ' 秒，免費播種）' : '（請於種子商店購買解鎖）') + '">' +
-        EGV.ICONS.get(cid) +
-        '<span>' + c.shortName + '</span>' +
-        '<span class="crop-time">' + subText + '</span>' +
+        '" data-crop="' + cid + '" title="' + c.name + (owned ? '（' + c.growTime + 's · 庫存 ' + stock + ' · 免費播種）' : '（請於種子商店購買解鎖）') + '">' +
+        thumbHtml +
+        '<span class="crop-stock-badge' + (locked ? ' is-locked' : '') + '">' + badgeText + '</span>' +
         '</button>';
     });
     els.cropBar.innerHTML = html;
@@ -387,8 +491,60 @@
         }
         st.selectedCrop = cid;
         renderCropBar();
-        showToast('播種畫筆已切換為「' + def.name + '」，按住拖曳農田即可連續播種／收割');
+        showToast('播種畫筆已切換為「' + def.name + '」，按住拖曳農田即可連續播種');
       });
+    });
+  }
+
+  const PLAYER_AVATARS = [
+    { id: 'butler-alfred', label: '茶園老管家', fallback: 'butler-alfred' },
+    { id: 'avatar-lord', label: '英倫莊園主', fallback: 'villager-gentleman' },
+    { id: 'avatar-lady', label: '山谷女主人', fallback: 'vip-sommelier' },
+    { id: 'avatar-baker', label: '首席烘焙師', fallback: 'villager-baker' },
+  ];
+
+  function resolveAvatarSrc(avatarId) {
+    const entry = PLAYER_AVATARS.find(function (a) { return a.id === avatarId; }) || PLAYER_AVATARS[0];
+    if (EGV.ASSETS && EGV.ASSETS.getCharacterImage) {
+      const direct = EGV.ASSETS.getCharacterImage(entry.id);
+      if (direct) return direct.src;
+      const fb = EGV.ASSETS.getCharacterImage(entry.fallback);
+      if (fb) return fb.src;
+    }
+    return null;
+  }
+
+  function refreshHud3dIcons() {
+    document.querySelectorAll('[data-hud-icon]').forEach(function (node) {
+      const iconId = node.getAttribute('data-hud-icon');
+      const has3d = Boolean(EGV.ASSETS && EGV.ASSETS.getUiIconImage && EGV.ASSETS.getUiIconImage(iconId));
+      const modeKey = iconId + ':' + (has3d ? '3d' : 'svg');
+      if (node.getAttribute('data-hud-applied') !== modeKey) {
+        node.innerHTML = EGV.ICONS.getHud(iconId);
+        node.setAttribute('data-hud-applied', modeKey);
+      }
+    });
+    if (els.vipIconSlot && EGV.ASSETS && EGV.ASSETS.getBuildingImage) {
+      const bImg = EGV.ASSETS.getBuildingImage('vip-balloon');
+      if (bImg && els.vipIconSlot.getAttribute('data-vip-img') !== '1') {
+        els.vipIconSlot.innerHTML = '<img src="' + bImg.src + '" alt="皇家熱氣球" />';
+        els.vipIconSlot.setAttribute('data-vip-img', '1');
+      }
+    }
+  }
+
+  function refreshDock3dIcons() {
+    if (!EGV.ASSETS || !EGV.ASSETS.getUiIconImage) return;
+    document.querySelectorAll('[data-ui-icon]').forEach(function (btn) {
+      const iconId = btn.getAttribute('data-ui-icon');
+      const img = EGV.ASSETS.getUiIconImage(iconId);
+      if (img && !btn.getAttribute('data-ui-applied')) {
+        const slot = btn.querySelector('.dock-icon');
+        if (slot) {
+          slot.innerHTML = '<img class="dock-icon-3d" src="' + img.src + '" alt="" />';
+          btn.setAttribute('data-ui-applied', '1');
+        }
+      }
     });
   }
 
@@ -400,7 +556,23 @@
     const nextLv = D.LEVELS[state.level] || null;
 
     els.level.textContent = 'Lv.' + state.level;
-    els.title.textContent = curLv.title;
+    // Ribbon fixed to English brand title; Chinese rank title remains inside the Profile/Milestone modal
+    if (els.title) {
+      els.title.textContent = 'Earl Grey Valley';
+    }
+
+    if (els.avatarSlot) {
+      const avSrc = resolveAvatarSrc(state.avatarId || 'butler-alfred');
+      const curKey = avSrc || 'svg';
+      if (els.avatarSlot.getAttribute('data-av') !== curKey) {
+        els.avatarSlot.setAttribute('data-av', curKey);
+        els.avatarSlot.innerHTML = avSrc
+          ? '<img src="' + avSrc + '" alt="莊園主頭像" />'
+          : EGV.ICONS.get('pop');
+      }
+    }
+    refreshDock3dIcons();
+    refreshHud3dIcons();
 
     let xpPct = 100;
     if (nextLv) {
@@ -408,16 +580,28 @@
       xpPct = Math.min(100, Math.max(0, ((state.xp - prevXp) / Math.max(1, nextLv.req.xp - prevXp)) * 100));
     }
     els.xpFill.style.width = xpPct.toFixed(1) + '%';
+    if (els.xpText) {
+      els.xpText.textContent = nextLv ? (state.xp + ' / ' + nextLv.req.xp + ' XP') : 'MAX';
+    }
 
-    els.coins.textContent = state.coins.toLocaleString();
+    const coinsStr = state.coins.toLocaleString();
+    els.coins.textContent = coinsStr;
     els.pop.textContent = stats.pop + ' / ' + stats.maxPop;
     els.happiness.textContent = stats.happiness;
     els.tickets.textContent = state.speedupTickets;
 
+    if (els.mCoins) els.mCoins.textContent = coinsStr;
+    if (els.mTickets) els.mTickets.textContent = state.speedupTickets;
+    if (els.mPop) els.mPop.textContent = stats.pop;
+
     const weather = EGV.STATE.getCurrentWeather(state);
-    els.weatherIcon.innerHTML = EGV.ICONS.get(weather.id);
+    els.weatherIcon.innerHTML = weather.id === 'rainy' ? EGV.ICONS.getHud('icon-rain') : EGV.ICONS.get(weather.id);
     els.weatherText.textContent = weather.id === 'rainy' ? '細雨 +20%' : weather.name;
     els.weatherChip.classList.toggle('rainy-boost', weather.id === 'rainy');
+    if (els.rainBadge) {
+      const showRain = weather.id === 'rainy' && !EGV.SPLASH.isActive();
+      els.rainBadge.classList.toggle('hidden', !showRain);
+    }
 
     // Dock badges & gentle breathing alerts
     let readyTrucks = 0;
@@ -466,7 +650,7 @@
       !(EGV.FTUE && EGV.FTUE.isActive());
     els.vipRibbon.classList.toggle('hidden', !show);
     if (show) {
-      els.vipRibbonTimer.textContent = '剩餘 ' + Math.max(0, Math.ceil(state.vip.timeLeft)) + 's';
+      els.vipRibbonTimer.textContent = Math.max(0, Math.ceil(state.vip.timeLeft)) + 's';
     }
   }
 
@@ -478,30 +662,35 @@
       if (r.orders && state.ordersCompleted < r.orders) {
         return {
           text: '完成 ' + r.orders + ' 張貨車訂單 [' + state.ordersCompleted + '/' + r.orders + ']',
+          pct: Math.min(100, (state.ordersCompleted / Math.max(1, r.orders)) * 100),
           action: 'truck',
         };
       }
       if (r.pop && stats.maxPop < r.pop) {
         return {
           text: '人口上限達 ' + r.pop + ' [' + stats.maxPop + '/' + r.pop + ']',
+          pct: Math.min(100, (stats.maxPop / Math.max(1, r.pop)) * 100),
           action: 'build-housing',
         };
       }
       if (r.happiness && stats.happiness < r.happiness) {
         return {
           text: '山谷幸福度達 ' + r.happiness + ' [' + stats.happiness + '/' + r.happiness + ']',
+          pct: Math.min(100, (stats.happiness / Math.max(1, r.happiness)) * 100),
           action: 'build-community',
         };
       }
       if (r.expansions && state.unlockedZones.length < r.expansions) {
         return {
           text: '驅散迷霧擴地 ' + r.expansions + ' 塊 [' + state.unlockedZones.length + '/' + r.expansions + ']',
+          pct: Math.min(100, (state.unlockedZones.length / Math.max(1, r.expansions)) * 100),
           action: 'focus-zone',
         };
       }
       if (state.xp < r.xp) {
         return {
           text: '累積經驗晉升 Lv.' + nextLv.level + ' [' + state.xp + '/' + r.xp + ']',
+          pct: Math.min(100, (state.xp / Math.max(1, r.xp)) * 100),
           action: 'truck',
         };
       }
@@ -510,29 +699,40 @@
       const loaded = state.carnivalCrates.filter(function (c) { return c.loaded; }).length;
       return {
         text: '裝載年度嘉年華專列 [' + loaded + '/3]',
+        pct: Math.min(100, (loaded / 3) * 100),
         action: 'carnival',
       };
     }
     return {
       text: '無盡模式 · 自由美化伯爵茶山谷',
+      pct: 100,
       action: 'build-decor',
     };
   }
 
   function updateObjectiveTracker() {
-    if (!els.objectiveTracker) return;
+    if (!els.objectiveTracker || !els.hudBottomLeft) return;
     const hideTracker =
       EGV.SPLASH.isActive() ||
       (EGV.FTUE && EGV.FTUE.isActive()) ||
       !els.modeBanner.classList.contains('hidden');
     if (hideTracker) {
+      els.hudBottomLeft.classList.add('hidden');
       els.objectiveTracker.classList.add('hidden');
       return;
     }
+    els.hudBottomLeft.classList.remove('hidden');
     const obj = getCurrentObjective(getState());
     els.objectiveText.textContent = obj.text;
+    if (els.objectiveBarFill) {
+      els.objectiveBarFill.style.width = (obj.pct !== undefined ? obj.pct : 0).toFixed(1) + '%';
+    }
+    if (els.objDot) {
+      els.objDot.classList.toggle('hidden', isObjectiveExpanded);
+    }
     els.objectiveTracker.setAttribute('data-obj-action', obj.action);
     els.objectiveTracker.classList.remove('hidden');
+    els.objectiveTracker.classList.toggle('collapsed', !isObjectiveExpanded);
   }
 
   function handleObjectiveClick() {
@@ -561,6 +761,35 @@
         openModal('zone', locked);
       }
     }
+  }
+
+  // #17: Large 44x44px 3D Item Tiles for Truck & VIP Orders (instant visual readability!)
+  function renderOrderItemsGrid(state, itemsMap) {
+    let html = '<div class="order-tile-grid">';
+    Object.keys(itemsMap).forEach(function (iid) {
+      const reqQty = itemsMap[iid];
+      const have = EGV.STATE.getItemCount(state, iid);
+      const meta = EGV.DATA.getItemMeta(iid);
+      const name = meta ? meta.name : iid;
+      const missing = have < reqQty;
+      const kind = EGV.DATA.CROPS[iid] ? 'crop' : (EGV.DATA.PRODUCTS[iid] ? 'product' : 'material');
+      const url = EGV.ASSETS && EGV.ASSETS.getPreviewUrl ? EGV.ASSETS.getPreviewUrl(kind, iid) : null;
+      const imgHtml = url
+        ? '<img class="order-tile-img" src="' + url + '" alt="' + name + '" />'
+        : EGV.ICONS.get(iid);
+      const tag = missing ? 'button' : 'div';
+      const attrs = missing
+        ? ' type="button" data-act="item-source" data-item="' + iid + '" title="缺少 ' + (reqQty - have) + ' 個「' + name + '」，點擊查看來源並跳轉"'
+        : ' title="' + name + '（庫存足夠）"';
+      html +=
+        '<' + tag + ' class="order-item-tile' + (missing ? ' missing' : ' ready') + '"' + attrs + '>' +
+        imgHtml +
+        '<span class="order-tile-name">' + name.slice(0, 5) + '</span>' +
+        '<span class="order-tile-qty">' + have + '/' + reqQty + '</span>' +
+        '</' + tag + '>';
+    });
+    html += '</div>';
+    return html;
   }
 
   function renderIngredientPill(state, itemId, reqQty) {
@@ -723,8 +952,8 @@
         return;
       }
       state.selectedCrop = itemId;
-      if (els.cropBarWrap) els.cropBarWrap.classList.remove('collapsed');
       closeModal();
+      setCropBarOpen(true);
       const farm =
         state.buildings.find(function (b) { return b.typeId === 'farmland' && !b.cropId; }) ||
         state.buildings.find(function (b) { return b.typeId === 'farmland'; });
@@ -763,10 +992,27 @@
     }
   }
 
+  function setModalHeaderIcon(uiIconId, svgFallback) {
+    const uiImg = uiIconId && EGV.ASSETS && EGV.ASSETS.getUiIconImage ? EGV.ASSETS.getUiIconImage(uiIconId) : null;
+    if (uiImg) {
+      els.modalIcon.innerHTML = '<img class="modal-icon-3d" src="' + uiImg.src + '" alt="" />';
+    } else {
+      els.modalIcon.innerHTML = EGV.ICONS.get(svgFallback || 'build');
+    }
+  }
+
   function openModal(kind, data) {
     activeModal = { kind: kind, data: data || null };
     activeSourceHint = null;
+    // #11: High-frequency build/shop/workshop drawers slide from the very bottom so the valley stays visible!
+    const isBottomSheet = kind === 'build' || kind === 'shop' || kind === 'workshop';
+    els.modalOverlay.classList.toggle('bottom-sheet', isBottomSheet);
+    const cardEl = document.getElementById('modal-card');
+    if (cardEl && EGV.ASSETS && EGV.ASSETS.getUiIconImage) {
+      cardEl.classList.toggle('has-9slice', Boolean(EGV.ASSETS.getUiIconImage('panel-frame')));
+    }
     els.modalOverlay.classList.remove('hidden');
+    setCropBarOpen(false);
     renderActiveModal();
     if (EGV.FTUE) EGV.FTUE.updateSpotlightPosition();
   }
@@ -775,13 +1021,102 @@
     activeModal = null;
     activeSourceHint = null;
     els.modalOverlay.classList.add('hidden');
+    els.modalOverlay.classList.remove('bottom-sheet');
     if (EGV.FTUE) EGV.FTUE.updateSpotlightPosition();
   }
 
+  function computeModalSignature(state, kind, data) {
+    if (kind === 'truck') {
+      return state.truckOrders.map(function (o) {
+        return o.id + ':' + (o.cooldown > 0 ? 'cd' : (EGV.STATE.hasIngredients(state, o.items) ? '1' : '0'));
+      }).join('|') + '#' + state.coins;
+    }
+    if (kind === 'train') {
+      return state.train.status + ':' + (state.train.crates || []).map(function (c) { return c.loaded ? '1' : '0'; }).join('') + ':' + trainTab;
+    }
+    if (kind === 'workshop') {
+      const b = state.buildings.find(function (x) { return x.uid === data; });
+      if (!b) return 'gone';
+      return b.uid + ':' + b.maxSlots + ':' + b.queue.length + ':' + b.readyItems.length + ':' + (b.queue[0] ? b.queue[0].productId : '') + ':' + state.speedupTickets;
+    }
+    if (kind === 'vip') {
+      const v = state.vip;
+      return v && v.active ? ('1:' + (EGV.STATE.hasIngredients(state, v.items) ? '1' : '0')) : '0';
+    }
+    return 'static';
+  }
+
+  function patchLiveModalTimers(state, kind, data) {
+    if (kind === 'truck') {
+      const nodes = els.modalBody.querySelectorAll('[data-live-order-cd]');
+      for (let i = 0; i < nodes.length; i++) {
+        const oid = nodes[i].getAttribute('data-live-order-cd');
+        const ord = state.truckOrders.find(function (o) { return o.id === oid; });
+        if (ord && ord.cooldown > 0) {
+          nodes[i].textContent = '新居民訂單送達中 · ' + Math.ceil(ord.cooldown) + ' 秒';
+        }
+      }
+    } else if (kind === 'workshop') {
+      const b = state.buildings.find(function (x) { return x.uid === data; });
+      if (b && b.queue.length > 0) {
+        const job = b.queue[0];
+        const pct = Math.min(100, (job.elapsed / job.duration) * 100);
+        const rem = Math.max(0, Math.ceil(job.duration - job.elapsed));
+        const fill = els.modalBody.querySelector('[data-live-ws-fill]');
+        const txt = els.modalBody.querySelector('[data-live-ws-rem]');
+        if (fill) fill.style.width = pct.toFixed(0) + '%';
+        if (txt) txt.textContent = rem + 's';
+      }
+    } else if (kind === 'vip' && state.vip && state.vip.active) {
+      els.modalSubtitle.textContent = '氣球起航倒數 ' + Math.max(0, Math.ceil(state.vip.timeLeft)) + ' 秒 · 完成可獲雙倍賞金與皇家限定花房！';
+    }
+  }
+
+  function attachDrawerScrollArrows() {
+    if (!els.modalOverlay.classList.contains('bottom-sheet')) return;
+    const scroller = els.modalBody.querySelector('.card-grid-2');
+    if (!scroller || scroller.parentElement.classList.contains('drawer-scroll-wrap')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'drawer-scroll-wrap';
+    scroller.parentNode.insertBefore(wrap, scroller);
+    wrap.appendChild(scroller);
+
+    const btnL = document.createElement('button');
+    btnL.type = 'button';
+    btnL.className = 'drawer-arrow-btn left';
+    btnL.setAttribute('aria-label', '向左捲動');
+    btnL.innerHTML = '&#9664;';
+    btnL.addEventListener('click', function () {
+      scroller.scrollBy({ left: -260, behavior: 'smooth' });
+    });
+
+    const btnR = document.createElement('button');
+    btnR.type = 'button';
+    btnR.className = 'drawer-arrow-btn right';
+    btnR.setAttribute('aria-label', '向右捲動');
+    btnR.innerHTML = '&#9654;';
+    btnR.addEventListener('click', function () {
+      scroller.scrollBy({ left: 260, behavior: 'smooth' });
+    });
+
+    wrap.appendChild(btnL);
+    wrap.appendChild(btnR);
+  }
+
   function refreshActiveModal() {
-    if (!activeModal) return;
-    // Skip re-rendering Settings/Save modal so user typing JSON doesn't lose cursor focus
-    if (activeModal.kind === 'save' || activeModal.kind === 'settings') return;
+    if (!activeModal || isPointerDownInModal) return;
+    const kind = activeModal.kind;
+    // Static drawers (build/shop/milestone/zone/storage/settings) NEVER get wiped by the 0.45s timer (#4 & #6)!
+    if (kind === 'save' || kind === 'settings' || kind === 'build' || kind === 'shop' || kind === 'milestone' || kind === 'zone' || kind === 'storage') {
+      return;
+    }
+    const state = getState();
+    const sig = computeModalSignature(state, kind, activeModal.data);
+    if (sig === lastModalSignature) {
+      // Only patch countdown numbers & progress bars in-place — NEVER touch clickable buttons!
+      patchLiveModalTimers(state, kind, activeModal.data);
+      return;
+    }
     renderActiveModal();
   }
 
@@ -789,6 +1124,11 @@
     if (!activeModal) return;
     const state = getState();
     const kind = activeModal.kind;
+
+    // Preserve horizontal & vertical scroll positions across intentional re-renders (#4)
+    const prevScroller = els.modalBody.querySelector('.card-grid-2');
+    const savedScrollLeft = prevScroller ? prevScroller.scrollLeft : 0;
+    const savedScrollTop = els.modalBody.scrollTop;
 
     if (kind === 'workshop') {
       renderWorkshopModal(state, activeModal.data);
@@ -813,6 +1153,12 @@
     } else if (kind === 'carnival-win') {
       renderCarnivalWinModal(state);
     }
+
+    lastModalSignature = computeModalSignature(state, kind, activeModal.data);
+    attachDrawerScrollArrows();
+    const newScroller = els.modalBody.querySelector('.card-grid-2');
+    if (newScroller && savedScrollLeft > 0) newScroller.scrollLeft = savedScrollLeft;
+    if (savedScrollTop > 0) els.modalBody.scrollTop = savedScrollTop;
   }
 
   function renderVipModal(state) {
@@ -867,7 +1213,7 @@
       return;
     }
     const def = EGV.DATA.BUILDINGS[b.typeId];
-    els.modalIcon.innerHTML = EGV.ICONS.get('build');
+    setModalHeaderIcon('bubble-craft', 'build');
     els.modalTitle.textContent = def.name;
     els.modalSubtitle.textContent = def.desc + '（目前排隊槽 ' + b.maxSlots + ' / 5 格）';
 
@@ -928,8 +1274,8 @@
           '<div class="queue-slot busy">' +
           EGV.ICONS.get(job.productId) +
           '<span style="font-weight:600;line-height:1.15;">' + prod.name.slice(0, 5) + '</span>' +
-          '<div class="mini-progress"><div class="mini-progress-fill" style="width:' + pct.toFixed(0) + '%"></div></div>' +
-          '<span style="font-size:10px;color:var(--aqua-deep);">' + (i === 0 ? rem + 's' : '排隊中') + '</span>' +
+          '<div class="mini-progress"><div class="mini-progress-fill"' + (i === 0 ? ' data-live-ws-fill="1"' : '') + ' style="width:' + pct.toFixed(0) + '%"></div></div>' +
+          '<span style="font-size:10px;color:var(--aqua-deep);"' + (i === 0 ? ' data-live-ws-rem="1"' : '') + '>' + (i === 0 ? rem + 's' : '排隊中') + '</span>' +
           '</div>';
       } else if (i < b.maxSlots) {
         html += '<div class="queue-slot"><span style="color:var(--ink-soft);">空閒槽 ' + (i + 1) + '</span></div>';
@@ -1009,7 +1355,7 @@
   function renderTruckModal(state) {
     const stats = EGV.STATE.getPopulationStats(state);
     const bonusPct = Math.floor(stats.happiness / 10) * 3;
-    els.modalIcon.innerHTML = EGV.ICONS.get('truck');
+    setModalHeaderIcon('icon-truck', 'truck');
     els.modalTitle.textContent = '山谷快遞貨車（6 張即時居民訂單）';
     els.modalSubtitle.textContent =
       '湊齊商品一鍵出貨賺金幣與經驗；當前幸福度額外提供 +' + bonusPct + '% 金幣加成。';
@@ -1020,17 +1366,13 @@
         html +=
           '<div class="sub-card" style="align-items:center;justify-content:center;min-height:132px;color:var(--ink-soft);">' +
           EGV.ICONS.get('clock') +
-          '<div style="font-size:13px;font-weight:600;">新居民訂單送達中 · ' + Math.ceil(o.cooldown) + ' 秒</div>' +
+          '<div style="font-size:13px;font-weight:600;" data-live-order-cd="' + o.id + '">新居民訂單送達中 · ' + Math.ceil(o.cooldown) + ' 秒</div>' +
           '</div>';
         return;
       }
 
       const ready = EGV.STATE.hasIngredients(state, o.items);
-      let reqHtml = '<div class="ingredient-list">';
-      Object.keys(o.items).forEach(function (iid) {
-        reqHtml += renderIngredientPill(state, iid, o.items[iid]);
-      });
-      reqHtml += '</div>';
+      const reqHtml = renderOrderItemsGrid(state, o.items);
 
       html +=
         '<div class="sub-card' + (ready ? ' ready' : '') + '">' +
@@ -1051,7 +1393,7 @@
   }
 
   function renderTrainModal(state) {
-    els.modalIcon.innerHTML = EGV.ICONS.get('train');
+    setModalHeaderIcon('icon-train', 'train');
     els.modalTitle.textContent = '復古蒸汽火車站';
     els.modalSubtitle.textContent = '裝滿 3 節貨箱發車後，火車會從倫敦運回紅磚、原木板、玻璃窗與擴地契約。';
 
@@ -1145,17 +1487,30 @@
     const siloCost = EGV.DATA.getStorageUpgradeCost('silo', state.siloLevel);
     const barnCost = EGV.DATA.getStorageUpgradeCost('barn', state.barnLevel);
 
-    els.modalIcon.innerHTML = EGV.ICONS.get('barn');
+    setModalHeaderIcon('icon-storage', 'barn');
     els.modalTitle.textContent = '雙倉庫管理與擴充';
     els.modalSubtitle.textContent = '使用蒸汽火車運回的建材升級容量（每次 +25 格）；稀有建材獨立存放不佔貨倉。';
 
+    function renderStorageTile(kind, id, name, qty) {
+      const url = EGV.ASSETS && EGV.ASSETS.getPreviewUrl ? EGV.ASSETS.getPreviewUrl(kind, id) : null;
+      const imgHtml = url
+        ? '<img class="storage-tile-img" src="' + url + '" alt="' + name + '" />'
+        : EGV.ICONS.get(id);
+      return (
+        '<div class="storage-icon-tile' + (qty === 0 ? ' empty' : '') + '" title="' + name + '（庫存 ' + qty + '）">' +
+        imgHtml +
+        '<span class="storage-tile-qty">' + qty + '</span>' +
+        '</div>'
+      );
+    }
+
     function formatUpgradeReqs(cost) {
       let s = '<div class="ingredient-list">';
-      s += '<span class="ing-pill' + (state.coins < cost.coins ? ' missing' : '') + '">' + EGV.ICONS.get('coin') + cost.coins + ' 幣</span>';
+      s += '<span class="ing-pill' + (state.coins < cost.coins ? ' missing' : '') + '">' + EGV.ICONS.get('coin') + cost.coins + '</span>';
       Object.keys(cost.materials).forEach(function (m) {
         const req = cost.materials[m];
         const have = state.materials[m] || 0;
-        s += '<span class="ing-pill' + (have < req ? ' missing' : '') + '">' + EGV.ICONS.get(m) + EGV.DATA.MATERIALS[m].name + ' ' + have + '/' + req + '</span>';
+        s += '<span class="ing-pill' + (have < req ? ' missing' : '') + '" title="' + EGV.DATA.MATERIALS[m].name + '">' + EGV.ICONS.get(m) + have + '/' + req + '</span>';
       });
       s += '</div>';
       return s;
@@ -1169,59 +1524,59 @@
       html +=
         '<div class="source-hint-card" style="border-color:rgba(200,125,101,0.5);background:rgba(200,125,101,0.12);">' +
         '<div class="source-hint-text">容量提醒：' +
-        (siloCap - siloUsed <= 10 ? '農作物糧倉剩餘 ' + (siloCap - siloUsed) + ' 格 ' : '') +
-        (barnCap - barnUsed <= 10 ? '商品貨倉剩餘 ' + (barnCap - barnUsed) + ' 格' : '') +
-        '，建議升級容量或完成訂單消化庫存。</div></div>';
+        (siloCap - siloUsed <= 10 ? '糧倉剩 ' + (siloCap - siloUsed) + ' 格 ' : '') +
+        (barnCap - barnUsed <= 10 ? '貨倉剩 ' + (barnCap - barnUsed) + ' 格' : '') +
+        '</div></div>';
     }
 
-    // Silo Card
+    // Silo Card (#7: Clean 3D Icon + Number Tiles!)
     html +=
       '<div class="sub-card">' +
       '<div class="sub-card-head">' +
-      '<div class="sub-card-title">' + EGV.ICONS.get('silo') + '<span>農作物糧倉（Silo）</span></div>' +
-      '<span class="tag tag-aqua">' + siloUsed + ' / ' + siloCap + ' 格</span>' +
+      '<div class="sub-card-title">' + EGV.ICONS.get('silo') + '<span>農作物糧倉</span></div>' +
+      '<span class="tag tag-aqua">' + siloUsed + ' / ' + siloCap + '</span>' +
       '</div>' +
       '<div class="meter-row"><div class="meter-bar"><div class="meter-fill' + (siloUsed / siloCap > 0.85 ? ' warn' : '') + '" style="width:' + Math.min(100, (siloUsed / siloCap) * 100).toFixed(1) + '%"></div></div>' +
-      '<button class="btn btn-sm ' + (canUpSilo ? 'btn-primary' : '') + '" data-act="upgrade-storage" data-kind="silo"' + (!canUpSilo ? ' disabled' : '') + '>升級 +25 格</button></div>' +
+      '<button class="btn btn-sm ' + (canUpSilo ? 'btn-primary' : '') + '" data-act="upgrade-storage" data-kind="silo"' + (!canUpSilo ? ' disabled' : '') + '>+25 格</button></div>' +
       formatUpgradeReqs(siloCost) +
-      '<div class="item-chip-grid">';
+      '<div class="storage-tile-grid">';
     EGV.DATA.CROP_ORDER.forEach(function (cid) {
       const c = EGV.DATA.CROPS[cid];
-      html += '<div class="item-chip"><div class="item-chip-left">' + EGV.ICONS.get(cid) + '<span>' + c.name + '</span></div><span class="item-chip-count">' + (state.silo[cid] || 0) + '</span></div>';
+      html += renderStorageTile('crop', cid, c.name, state.silo[cid] || 0);
     });
     html += '</div></div>';
 
-    // Barn Card
+    // Barn Card (#7: Clean 3D Icon + Number Tiles!)
     html +=
       '<div class="sub-card">' +
       '<div class="sub-card-head">' +
-      '<div class="sub-card-title">' + EGV.ICONS.get('barn') + '<span>商品建材貨倉（Barn）</span></div>' +
-      '<span class="tag tag-aqua">' + barnUsed + ' / ' + barnCap + ' 格</span>' +
+      '<div class="sub-card-title">' + EGV.ICONS.get('barn') + '<span>商品貨倉</span></div>' +
+      '<span class="tag tag-aqua">' + barnUsed + ' / ' + barnCap + '</span>' +
       '</div>' +
       '<div class="meter-row"><div class="meter-bar"><div class="meter-fill' + (barnUsed / barnCap > 0.85 ? ' warn' : '') + '" style="width:' + Math.min(100, (barnUsed / barnCap) * 100).toFixed(1) + '%"></div></div>' +
-      '<button class="btn btn-sm ' + (canUpBarn ? 'btn-primary' : '') + '" data-act="upgrade-storage" data-kind="barn"' + (!canUpBarn ? ' disabled' : '') + '>升級 +25 格</button></div>' +
+      '<button class="btn btn-sm ' + (canUpBarn ? 'btn-primary' : '') + '" data-act="upgrade-storage" data-kind="barn"' + (!canUpBarn ? ' disabled' : '') + '>+25 格</button></div>' +
       formatUpgradeReqs(barnCost) +
-      '<div class="item-chip-grid">';
+      '<div class="storage-tile-grid">';
     Object.keys(EGV.DATA.PRODUCTS).forEach(function (pid) {
       const p = EGV.DATA.PRODUCTS[pid];
-      html += '<div class="item-chip"><div class="item-chip-left">' + EGV.ICONS.get(pid) + '<span>' + p.name + '</span></div><span class="item-chip-count">' + (state.barn[pid] || 0) + '</span></div>';
+      html += renderStorageTile('product', pid, p.name, state.barn[pid] || 0);
     });
     html += '</div></div>';
 
-    // Materials Card
-    html += '<div class="sub-card"><div class="sub-card-title">' + EGV.ICONS.get('wrench') + '<span>稀有建材與道具（獨立存放，不佔倉容）</span></div><div class="item-chip-grid">';
+    // Materials Card (#7: Clean 3D Icon + Number Tiles!)
+    html += '<div class="sub-card"><div class="sub-card-title">' + EGV.ICONS.get('wrench') + '<span>稀有建材與道具</span></div><div class="storage-tile-grid">';
     EGV.DATA.MATERIAL_ORDER.forEach(function (mid) {
       const m = EGV.DATA.MATERIALS[mid];
-      html += '<div class="item-chip"><div class="item-chip-left">' + EGV.ICONS.get(mid) + '<span>' + m.name + '</span></div><span class="item-chip-count">' + (state.materials[mid] || 0) + '</span></div>';
+      html += renderStorageTile('material', mid, m.name, state.materials[mid] || 0);
     });
-    html += '<div class="item-chip"><div class="item-chip-left">' + EGV.ICONS.get('ticket') + '<span>沙漏加速券</span></div><span class="item-chip-count">' + state.speedupTickets + '</span></div>';
+    html += renderStorageTile('material', 'ticket', '沙漏加速券', state.speedupTickets);
     html += '</div></div>';
 
     els.modalBody.innerHTML = html;
   }
 
   function renderShopModal(state) {
-    els.modalIcon.innerHTML = EGV.ICONS.get('shop');
+    setModalHeaderIcon('icon-shop', 'shop');
     els.modalTitle.textContent = '伯爵茶山谷商店';
     els.modalSubtitle.textContent = '購買並解鎖新植物種子；購買後即可永久免費播種。';
 
@@ -1283,7 +1638,7 @@
   }
 
   function renderBuildModal(state) {
-    els.modalIcon.innerHTML = EGV.ICONS.get('build');
+    setModalHeaderIcon('icon-build', 'build');
     els.modalTitle.textContent = '山谷建築與景觀建造';
     els.modalSubtitle.textContent = '選擇建築後，地圖會柔和標示推薦分區，點擊草地即可落成。';
 
@@ -1375,7 +1730,17 @@
     els.modalTitle.textContent = '5 級柔性山谷成長里程碑';
     els.modalSubtitle.textContent = '無時間壓力，依照自己的節奏建設並解鎖全新茶點工坊與年度嘉年華。';
 
-    let html = '';
+    let html = '<div class="sub-card"><div class="sub-card-head"><div class="sub-card-title">' + EGV.ICONS.get('pop') + '<span>莊園主檔案 · 更換頭像</span></div><span class="tag tag-gold">點擊即時切換</span></div><div class="avatar-picker-row">';
+    PLAYER_AVATARS.forEach(function (av) {
+      const selected = (state.avatarId || 'butler-alfred') === av.id;
+      const avSrc = resolveAvatarSrc(av.id);
+      html +=
+        '<button type="button" class="avatar-pick-btn' + (selected ? ' active' : '') + '" data-act="pick-avatar" data-avatar="' + av.id + '">' +
+        '<span class="avatar-pick-circle">' + (avSrc ? '<img src="' + avSrc + '" alt="' + av.label + '" />' : EGV.ICONS.get('pop')) + '</span>' +
+        '<span class="avatar-pick-label">' + av.label + '</span>' +
+        '</button>';
+    });
+    html += '</div></div>';
     EGV.DATA.LEVELS.forEach(function (lv) {
       const done = state.level >= lv.level;
       const isNext = state.level + 1 === lv.level;
@@ -1540,7 +1905,10 @@
       jumpToItemSource(btn.getAttribute('data-item'));
     } else if (act === 'toggle-audio-setting') {
       const on = EGV.AUDIO.toggle();
-      els.audioIcon.innerHTML = EGV.ICONS.get(on ? 'soundOn' : 'soundOff');
+      const iconId = on ? 'icon-sound-on' : 'icon-sound-off';
+      els.audioIcon.setAttribute('data-hud-icon', iconId);
+      els.audioIcon.removeAttribute('data-hud-applied');
+      els.audioIcon.innerHTML = EGV.ICONS.getHud(iconId);
       els.audioBtn.classList.toggle('active', on);
       renderSettingsModal(state);
     } else if (act === 'replay-ftue') {
@@ -1597,6 +1965,12 @@
       } else {
         renderActiveModal();
       }
+    } else if (act === 'pick-avatar') {
+      state.avatarId = btn.getAttribute('data-avatar') || 'butler-alfred';
+      EGV.AUDIO.playPop();
+      updateHud();
+      renderMilestoneModal(state);
+      showToast('已更換莊園主頭像！', 'accent');
     } else if (act === 'replay-fireworks') {
       EGV.SIM.spawnFireworks(state, 7);
     } else if (act === 'close-modal') {
@@ -1613,5 +1987,7 @@
     openModal: openModal,
     closeModal: closeModal,
     refreshActiveModal: refreshActiveModal,
+    setCropBarOpen: setCropBarOpen,
+    isCropBarOpen: isCropBarOpen,
   };
 })(window);

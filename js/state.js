@@ -48,6 +48,7 @@
       buildings: [],
       nextBuildingUid: 1,
       selectedCrop: 'assam-tea',
+      avatarId: 'butler-alfred',
       weatherIndex: 0,
       weatherTimer: D.WEATHER_CYCLE[0].duration,
       truckOrders: [],
@@ -107,7 +108,7 @@
 
     // 2. East Riverfront Artisan & Workshop Zone (gx 10..14, gy 4..8): tea workshop + lakeside watermill
     addInit('tea-workshop', 10, 5);
-    addInit('watermill', 13, 6);
+    addInit('watermill', 13, 5);
 
     // 3. Classic Cross Cobblestone Promenade & Central Civic Plaza Anchor
     //    - North-South Spine (gx=9, gy=5..13) separates West (Residential/Farm) from East (Workshops/Plaza)
@@ -201,7 +202,9 @@
 
   function isTileUnlocked(state, gx, gy) {
     const B = EGV.DATA.INITIAL_BOUNDS;
-    if (gx < 0 || gy < 4 || gx >= EGV.DATA.GRID_SIZE || gy >= EGV.DATA.GRID_SIZE) {
+    const gw = EGV.DATA.GRID_W || EGV.DATA.GRID_SIZE;
+    const gh = EGV.DATA.GRID_H || EGV.DATA.GRID_SIZE;
+    if (gx < 0 || gy < 4 || gx >= gw || gy >= gh) {
       return false;
     }
     if (gx >= B.minX && gx <= B.maxX && gy >= B.minY && gy <= B.maxY) {
@@ -400,6 +403,18 @@
     return list.indexOf(cropId) !== -1;
   }
 
+  function canWorkshopCraftAny(state, b) {
+    if (!b || (b.queue && b.queue.length > 0) || (b.readyItems && b.readyItems.length > 0)) return false;
+    const def = EGV.DATA.BUILDINGS[b.typeId];
+    if (!def || def.category !== 'workshop' || !def.recipes) return false;
+    for (let i = 0; i < def.recipes.length; i++) {
+      const prod = EGV.DATA.PRODUCTS[def.recipes[i]];
+      if (!prod || prod.unlockLevel > state.level) continue;
+      if (hasIngredients(state, prod.ingredients)) return true;
+    }
+    return false;
+  }
+
   function getCurrentWeather(state) {
     const list = EGV.DATA.WEATHER_CYCLE;
     return list[state.weatherIndex % list.length];
@@ -429,6 +444,7 @@
     getBuildingCost: getBuildingCost,
     getPopulationStats: getPopulationStats,
     isCropUnlocked: isCropUnlocked,
+    canWorkshopCraftAny: canWorkshopCraftAny,
     getCurrentWeather: getCurrentWeather,
   };
 })(window);

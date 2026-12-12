@@ -82,10 +82,96 @@
     'land-deed': '<path d="M6 4h9l3 3v13H6z"/><path d="M9 10h6M9 13.5h6M9 17h3.5"/>',
   };
 
+  // Rich 3D-styled colored SVG fallbacks for Commercial V4 HUD (seamlessly swapped when 3D PNGs in ./assets/ui/ are enabled)
+  const RICH_SVGS = {
+    'icon-coin':
+      '<svg class="egv-hud-svg" viewBox="0 0 36 36" aria-hidden="true">' +
+      '<defs>' +
+      '<radialGradient id="egvCoinRim" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#FFF2A8"/><stop offset="55%" stop-color="#E8B838"/><stop offset="100%" stop-color="#A67414"/></radialGradient>' +
+      '<radialGradient id="egvCoinFace" cx="38%" cy="32%" r="68%"><stop offset="0%" stop-color="#FFE98A"/><stop offset="65%" stop-color="#F2C13E"/><stop offset="100%" stop-color="#C68E1E"/></radialGradient>' +
+      '</defs>' +
+      '<circle cx="18" cy="18.8" r="15.2" fill="#7D5410" opacity="0.35"/>' +
+      '<circle cx="18" cy="18" r="15" fill="url(#egvCoinRim)" stroke="#6B4712" stroke-width="1.6"/>' +
+      '<circle cx="18" cy="18" r="11.6" fill="url(#egvCoinFace)" stroke="#FFF5C4" stroke-width="1.2"/>' +
+      '<path d="M18 11.2v13.6M14.8 14.5c0-1.5 1.4-2.3 3.2-2.3s3.2.8 3.2 2.2c0 1.4-1.3 2-3.2 2.3-1.9.3-3.2 1-3.2 2.5 0 1.5 1.4 2.4 3.2 2.4s3.2-.9 3.2-2.3" fill="none" stroke="#8C5D0E" stroke-width="2.1" stroke-linecap="round"/>' +
+      '<ellipse cx="13.5" cy="12" rx="4.2" ry="2" transform="rotate(-28 13.5 12)" fill="#FFFFFF" opacity="0.55"/>' +
+      '</svg>',
+
+    'icon-ticket':
+      '<svg class="egv-hud-svg" viewBox="0 0 36 36" aria-hidden="true">' +
+      '<defs>' +
+      '<linearGradient id="egvTickGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFE68C"/><stop offset="55%" stop-color="#F0BC42"/><stop offset="100%" stop-color="#C98A1A"/></linearGradient>' +
+      '</defs>' +
+      '<g transform="rotate(-24 18 18)">' +
+      '<path d="M5 11.5a2.5 2.5 0 0 1 2.5-2.5h21a2.5 2.5 0 0 1 2.5 2.5v3a3.5 3.5 0 0 0 0 7v3a2.5 2.5 0 0 1-2.5 2.5h-21A2.5 2.5 0 0 1 5 24.5v-3a3.5 3.5 0 0 0 0-7z" fill="url(#egvTickGrad)" stroke="#6E4A14" stroke-width="1.7" stroke-linejoin="round"/>' +
+      '<rect x="9.5" y="12.2" width="17" height="11.6" rx="1.5" fill="none" stroke="#FFF4C2" stroke-width="1.1" stroke-dasharray="2.2 1.8"/>' +
+      '<path d="M15 14.5h6l-2.6 3.5 2.6 3.5h-6l2.6-3.5z" fill="#8C5910" opacity="0.78"/>' +
+      '</g>' +
+      '</svg>',
+
+    'icon-pop':
+      '<svg class="egv-hud-svg" viewBox="0 0 36 36" aria-hidden="true">' +
+      '<defs>' +
+      '<radialGradient id="egvPopSkin" cx="42%" cy="35%" r="65%"><stop offset="0%" stop-color="#FFE6CE"/><stop offset="70%" stop-color="#F2BE96"/><stop offset="100%" stop-color="#D69468"/></radialGradient>' +
+      '<linearGradient id="egvPopHair" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#8C5A34"/><stop offset="100%" stop-color="#58341B"/></linearGradient>' +
+      '</defs>' +
+      '<path d="M8.5 31.5c1-5.8 4.8-8.2 9.5-8.2s8.5 2.4 9.5 8.2" fill="#7D5636" stroke="#4D321C" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<path d="M14.5 23.6l3.5 4.2 3.5-4.2" fill="#FAF5EB" stroke="#4D321C" stroke-width="1.1" stroke-linejoin="round"/>' +
+      '<circle cx="18" cy="15.2" r="8.8" fill="url(#egvPopSkin)" stroke="#5B3A22" stroke-width="1.6"/>' +
+      '<path d="M9.6 13.8c.4-5.2 4-8.2 8.6-8.2 4.8 0 8.3 2.8 8.6 8-2.2-2.2-4.8-3.1-8.5-3.1-3.8 0-6.5 1-8.7 3.3z" fill="url(#egvPopHair)" stroke="#4A2B14" stroke-width="1.3" stroke-linejoin="round"/>' +
+      '<circle cx="15" cy="15.6" r="1.15" fill="#3B2516"/>' +
+      '<circle cx="21" cy="15.6" r="1.15" fill="#3B2516"/>' +
+      '<path d="M15.4 19.2c1.4 1.3 3.8 1.3 5.2 0" fill="none" stroke="#8C4832" stroke-width="1.5" stroke-linecap="round"/>' +
+      '</svg>',
+
+    'icon-rain':
+      '<svg class="egv-hud-svg" viewBox="0 0 40 40" aria-hidden="true">' +
+      '<defs>' +
+      '<linearGradient id="egvCloudGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="65%" stop-color="#E3F2FA"/><stop offset="100%" stop-color="#B9D7E8"/></linearGradient>' +
+      '<linearGradient id="egvDropGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#7CD1F5"/><stop offset="100%" stop-color="#2E86B8"/></linearGradient>' +
+      '</defs>' +
+      '<path d="M11.5 23.5h17.5a5.5 5.5 0 0 0 1.2-10.9A7.8 7.8 0 0 0 15.4 10a6.2 6.2 0 0 0-3.9 13.5z" fill="url(#egvCloudGrad)" stroke="#5B7E94" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<path d="M13.5 27.2l-1.4 3.8M18.2 28.4l-1.4 3.8M23.0 27.2l-1.4 3.8M27.6 28.4l-1.4 3.8" stroke="url(#egvDropGrad)" stroke-width="2.1" stroke-linecap="round"/>' +
+      '</svg>',
+
+    'icon-compass':
+      '<svg class="egv-hud-svg" viewBox="0 0 40 40" aria-hidden="true">' +
+      '<defs>' +
+      '<radialGradient id="egvCompRim" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#FFF0B0"/><stop offset="55%" stop-color="#D9A83B"/><stop offset="100%" stop-color="#8C6218"/></radialGradient>' +
+      '<radialGradient id="egvCompDial" cx="42%" cy="38%" r="65%"><stop offset="0%" stop-color="#FFFDF8"/><stop offset="100%" stop-color="#EFE2C4"/></radialGradient>' +
+      '</defs>' +
+      '<circle cx="20" cy="20" r="16.5" fill="url(#egvCompRim)" stroke="#6B4A1A" stroke-width="1.7"/>' +
+      '<circle cx="20" cy="20" r="12.8" fill="url(#egvCompDial)" stroke="#B88E36" stroke-width="1.2"/>' +
+      '<path d="M20 9.2v2.4M20 28.4v2.4M9.2 20h2.4M28.4 20h2.4" stroke="#8C6E42" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<polygon points="26.8,13.2 21.8,21.8 18.2,18.2" fill="#D94E3B" stroke="#7A2418" stroke-width="0.9" stroke-linejoin="round"/>' +
+      '<polygon points="13.2,26.8 18.2,18.2 21.8,21.8" fill="#5B8FA8" stroke="#2D4E60" stroke-width="0.9" stroke-linejoin="round"/>' +
+      '<circle cx="20" cy="20" r="2.3" fill="#F2C85B" stroke="#6B4A1A" stroke-width="1"/>' +
+      '</svg>',
+  };
+
   function getIcon(name, cls) {
+    if (EGV.ASSETS && EGV.ASSETS.getPreviewUrl) {
+      const matUrl = EGV.ASSETS.getPreviewUrl('material', name);
+      if (matUrl) {
+        return '<img class="egv-icon egv-icon-3d' + (cls ? ' ' + cls : '') + '" src="' + matUrl + '" alt="" aria-hidden="true" />';
+      }
+    }
     const path = PATHS[name] || PATHS.sparkle;
     return svgWrap(path, cls);
   }
 
-  EGV.ICONS = { get: getIcon };
+  function getHudIcon(uiIconId) {
+    if (EGV.ASSETS && EGV.ASSETS.getUiIconImage) {
+      const img = EGV.ASSETS.getUiIconImage(uiIconId);
+      if (img) {
+        return '<img class="egv-hud-img-3d" src="' + img.src + '" alt="" aria-hidden="true" />';
+      }
+    }
+    if (uiIconId === 'icon-sound-on') return getIcon('soundOn');
+    if (uiIconId === 'icon-sound-off') return getIcon('soundOff');
+    if (uiIconId === 'icon-settings') return getIcon('settings');
+    return RICH_SVGS[uiIconId] || getIcon('sparkle');
+  }
+
+  EGV.ICONS = { get: getIcon, getHud: getHudIcon };
 })(window);

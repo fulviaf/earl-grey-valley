@@ -17,6 +17,8 @@
     nature: {},
     crops: {},
     products: {},
+    materials: {},
+    ui: {},
   };
 
   function loadBucket(bucketName, manifestObj, baseDir) {
@@ -38,6 +40,9 @@
         src: src,
         frames: isSheetObj ? Math.max(1, entry.frames || 1) : 1,
         fps: isSheetObj ? (entry.fps || 10) : 0,
+        spriteScale: isObj && entry.spriteScale ? entry.spriteScale : 1,
+        scaleY: isObj && entry.scaleY ? entry.scaleY : 1,
+        baseOffsetY: isObj && entry.baseOffsetY ? entry.baseOffsetY : 0,
         parts: [],
         overlaySheet: null,
       };
@@ -53,13 +58,47 @@
       };
       img.src = src;
 
-      // Phase 3: Composable animated sub-parts (e.g. independent rotating watermill wheel / windmill blades)
+      // Phase 3: Composable animated sub-parts (e.g. independent 3D extruded rotating watermill wheel)
       if (isObj && Array.isArray(entry.parts)) {
         entry.parts.forEach(function (pCfg) {
           if (!pCfg || !pCfg.src) return;
           const pImg = new Image();
-          const pRec = Object.assign({}, pCfg, { img: pImg, ready: false });
-          pImg.onload = function () { pRec.ready = true; };
+          const pRec = Object.assign({}, pCfg, {
+            img: pImg,
+            ready: false,
+            depthCanvas: null,
+            shadowCanvas: null,
+          });
+          pImg.onload = function () {
+            pRec.ready = true;
+            if (pRec.extrudeDepth && typeof document !== 'undefined') {
+              try {
+                const cw = pImg.naturalWidth;
+                const ch = pImg.naturalHeight;
+                const dCan = document.createElement('canvas');
+                dCan.width = cw;
+                dCan.height = ch;
+                const dCtx = dCan.getContext('2d');
+                dCtx.drawImage(pImg, 0, 0);
+                dCtx.globalCompositeOperation = 'source-atop';
+                dCtx.fillStyle = pRec.extrudeTint || 'rgba(54, 34, 18, 0.56)';
+                dCtx.fillRect(0, 0, cw, ch);
+                pRec.depthCanvas = dCan;
+
+                const sCan = document.createElement('canvas');
+                sCan.width = cw;
+                sCan.height = ch;
+                const sCtx = sCan.getContext('2d');
+                sCtx.drawImage(pImg, 0, 0);
+                sCtx.globalCompositeOperation = 'source-atop';
+                sCtx.fillStyle = 'rgba(26, 22, 18, 0.95)';
+                sCtx.fillRect(0, 0, cw, ch);
+                pRec.shadowCanvas = sCan;
+              } catch (e) {
+                // Gracefully degrade if offscreen canvas is unavailable
+              }
+            }
+          };
           pImg.onerror = function () { pRec.ready = false; };
           pImg.src = pCfg.src;
           rec.parts.push(pRec);
@@ -69,12 +108,20 @@
       // Phase 3: Transparent animated overlay sprite sheet (e.g. fountain water spray / shimmer)
       if (isObj && entry.overlaySheet && entry.overlaySheet.src) {
         const oImg = new Image();
-        const oRec = {
+        const oRec = Object.assign({
+          frames: 4,
+          fps: 8,
+          offsetX: 0,
+          offsetY: 0,
+          scaleW: 1,
+          scaleH: 1,
+          alpha: 1,
+        }, entry.overlaySheet, {
           img: oImg,
           ready: false,
           frames: Math.max(1, entry.overlaySheet.frames || 4),
           fps: entry.overlaySheet.fps || 8,
-        };
+        });
         oImg.onload = function () { oRec.ready = true; };
         oImg.onerror = function () { oRec.ready = false; };
         oImg.src = entry.overlaySheet.src;
@@ -91,6 +138,8 @@
     loadBucket('nature', global.EGV_NATURE_ASSETS, './assets/nature/');
     loadBucket('crops', global.EGV_CROP_ASSETS, './assets/crops/');
     loadBucket('products', global.EGV_PRODUCT_ASSETS, './assets/products/');
+    loadBucket('materials', global.EGV_MATERIAL_ASSETS, './assets/materials/');
+    loadBucket('ui', global.EGV_UI_ASSETS, './assets/ui/');
   }
 
   function getFrom(bucketName, id) {
@@ -118,11 +167,15 @@
       const rec = buckets.products[id];
       return rec && rec.ready ? rec.src : null;
     }
+    if (kind === 'material') {
+      const rec = buckets.materials[id];
+      return rec && rec.ready ? rec.src : null;
+    }
     if (kind === 'building') {
       const bRec = buckets.buildings[id];
       if (bRec && bRec.ready) return bRec.src;
-      if (id === 'tea-hedge' && buckets.nature['hydrangea-bush'] && buckets.nature['hydrangea-bush'].ready) {
-        return buckets.nature['hydrangea-bush'].src;
+      if (id === 'farmland' && buckets.terrain['farmland-tile'] && buckets.terrain['farmland-tile'].ready) {
+        return buckets.terrain['farmland-tile'].src;
       }
       if (id === 'cobblestone-path' && buckets.terrain['cobblestone-tile'] && buckets.terrain['cobblestone-tile'].ready) {
         return buckets.terrain['cobblestone-tile'].src;
@@ -134,16 +187,26 @@
     return null;
   }
 
+  function getVillagerVariantIds() {
+    const keys = Object.keys(buckets.characters || {}).filter(function (k) {
+      return k.indexOf('villager-') === 0;
+    });
+    return keys.length ? keys : ['villager-gentleman', 'villager-lady', 'villager-baker', 'villager-gardener'];
+  }
+
   EGV.ASSETS = {
     init: init,
     getBuildingImage: function (id) { return getFrom('buildings', id); },
     getBuildingMeta: function (id) { return getMetaFrom('buildings', id); },
     getTerrainImage: function (id) { return getFrom('terrain', id); },
     getCharacterImage: function (id) { return getFrom('characters', id); },
+    getVillagerVariantIds: getVillagerVariantIds,
     getTrainImage: function (id) { return getFrom('trains', id); },
     getNatureImage: function (id) { return getFrom('nature', id); },
     getCropImage: function (id) { return getFrom('crops', id); },
     getProductImage: function (id) { return getFrom('products', id); },
+    getMaterialImage: function (id) { return getFrom('materials', id); },
+    getUiIconImage: function (id) { return getFrom('ui', id); },
     getPreviewUrl: getPreviewUrl,
   };
 })(window);

@@ -6,8 +6,10 @@
   const interaction = {
     mode: 'normal', // 'normal' | 'edit' | 'place'
     placingType: null,
+    devFreePlace: false,
     movingBuilding: null,
     multiSelect: false,
+    xray: false,
     selectedUids: [],
     batchMoving: false,
     previewTile: null,
@@ -54,16 +56,23 @@
     if (e.cancelable) e.preventDefault();
   }
 
-  function setMode(mode, payload) {
+  function setMode(mode, payload, opts) {
     interaction.mode = mode;
     interaction.placingType = mode === 'place' ? payload : null;
+    interaction.devFreePlace = mode === 'place' && !!(opts && opts.devFree);
     interaction.movingBuilding = null;
     interaction.multiSelect = false;
+    if (mode !== 'edit') interaction.xray = false;
     interaction.selectedUids = [];
     interaction.batchMoving = false;
     interaction.previewTile = null;
     interaction.pendingConfirm = false;
     canvas.classList.toggle('brush-mode', mode === 'place' || mode === 'edit');
+    if (callbacks.onModeChange) callbacks.onModeChange(interaction);
+  }
+
+  function toggleXray() {
+    interaction.xray = !interaction.xray;
     if (callbacks.onModeChange) callbacks.onModeChange(interaction);
   }
 
@@ -160,15 +169,29 @@
       interaction.previewTile = tile;
     }
 
-    // Pressing directly on a farmland plot starts the swipe-sweep harvest/sow brush (Mouse & Touch!)
+    // Pressing directly on a farmland plot:
+    // - Ripe plot: instant harvest + swipe-harvest!
+    // - Empty plot: if crop bar is NOT open yet, open the 3D seed picker first (#5) so user can pick a seed before sowing!
     if (interaction.mode === 'normal') {
       const b = EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
       if (b && b.typeId === 'farmland') {
-        pointerKind = 'farm-sweep';
-        const res = EGV.SIM.interactFarmland(state, b);
-        sweptPlots[b.uid] = true;
-        if (res === 'harvested') sweepActionMode = 'harvest-only';
-        return;
+        const crop = b.cropId ? EGV.DATA.CROPS[b.cropId] : null;
+        const isRipe = Boolean(crop && b.growElapsed >= crop.growTime);
+        if (!b.cropId) {
+          const isBarOpen = EGV.UI && EGV.UI.isCropBarOpen && EGV.UI.isCropBarOpen();
+          if (!isBarOpen) {
+            if (callbacks.onCropBarContext) callbacks.onCropBarContext(true);
+            EGV.AUDIO.playPop();
+            return;
+          }
+        }
+        if (isRipe || !b.cropId) {
+          pointerKind = 'farm-sweep';
+          const res = EGV.SIM.interactFarmland(state, b);
+          sweptPlots[b.uid] = true;
+          if (res === 'harvested') sweepActionMode = 'harvest-only';
+          return;
+        }
       }
     }
 
@@ -189,11 +212,13 @@
       const hoverTile = EGV.RENDERER.screenToGrid(pt.x, pt.y);
       interaction.previewTile = hoverTile;
       interaction.pendingConfirm = false;
+      const gw = EGV.DATA.GRID_W || EGV.DATA.GRID_SIZE;
+      const gh = EGV.DATA.GRID_H || EGV.DATA.GRID_SIZE;
       if (
         hoverTile.gx >= 0 &&
-        hoverTile.gx < EGV.DATA.GRID_SIZE &&
+        hoverTile.gx < gw &&
         hoverTile.gy >= 4 &&
-        hoverTile.gy < EGV.DATA.GRID_SIZE &&
+        hoverTile.gy < gh &&
         !EGV.STATE.isTileUnlocked(state, hoverTile.gx, hoverTile.gy)
       ) {
         interaction.hoveredZone = EGV.STATE.getZoneAt(hoverTile.gx, hoverTile.gy);
@@ -222,6 +247,7 @@
         cam.x += (mid.x - lastPinchMid.x) / cam.zoom;
         cam.y += (mid.y - lastPinchMid.y) / cam.zoom;
       }
+      if (EGV.RENDERER.clampCamera) EGV.RENDERER.clampCamera();
       lastPinchDist = dist;
       lastPinchMid = mid;
       return;
@@ -250,6 +276,7 @@
       const dy = pt.y - lastY;
       EGV.RENDERER.camera.x += dx / EGV.RENDERER.camera.zoom;
       EGV.RENDERER.camera.y += dy / EGV.RENDERER.camera.zoom;
+      if (EGV.RENDERER.clampCamera) EGV.RENDERER.clampCamera();
       lastX = pt.x;
       lastY = pt.y;
     }
@@ -291,10 +318,13 @@
     const tile = interaction.previewTile;
 
     if (interaction.mode === 'place' && interaction.placingType) {
-      const placed = EGV.SIM.placeNewBuilding(state, interaction.placingType, tile.gx, tile.gy);
+      const placed = EGV.SIM.placeNewBuilding(state, interaction.placingType, tile.gx, tile.gy, {
+        devFree: interaction.devFreePlace,
+      });
       if (placed) {
         interaction.pendingConfirm = false;
         const continuous =
+          interaction.devFreePlace ||
           interaction.placingType === 'cobblestone-path' ||
           interaction.placingType === 'tea-hedge' ||
           interaction.placingType === 'farmland';
@@ -464,7 +494,9 @@
     }
 
     // Check locked tile directly
-    if (tile.gx >= 0 && tile.gx < EGV.DATA.GRID_SIZE && tile.gy >= 4 && tile.gy < EGV.DATA.GRID_SIZE) {
+    const gw = EGV.DATA.GRID_W || EGV.DATA.GRID_SIZE;
+    const gh = EGV.DATA.GRID_H || EGV.DATA.GRID_SIZE;
+    if (tile.gx >= 0 && tile.gx < gw && tile.gy >= 4 && tile.gy < gh) {
       if (!EGV.STATE.isTileUnlocked(state, tile.gx, tile.gy)) {
         const z = EGV.STATE.getZoneAt(tile.gx, tile.gy);
         if (z && callbacks.onOpenZone) {
@@ -474,21 +506,32 @@
       }
     }
 
-    // Click on building (workshop opens crafting modal)
+    // Click on building (workshop opens crafting modal; empty farmland opens contextual crop bar)
     const building = EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
     if (building) {
       const def = EGV.DATA.BUILDINGS[building.typeId];
       if (def && def.category === 'workshop') {
+        if (callbacks.onCropBarContext) callbacks.onCropBarContext(false);
         if (callbacks.onOpenWorkshop) callbacks.onOpenWorkshop(building);
         return;
       }
       if (building.typeId === 'farmland') {
+        if (!building.cropId) {
+          const isBarOpen = EGV.UI && EGV.UI.isCropBarOpen && EGV.UI.isCropBarOpen();
+          if (!isBarOpen) {
+            if (callbacks.onCropBarContext) callbacks.onCropBarContext(true);
+            return;
+          }
+        }
         EGV.SIM.interactFarmland(state, building);
         return;
       }
+      if (callbacks.onCropBarContext) callbacks.onCropBarContext(false);
       if (def && callbacks.onBuildingInfo) {
         callbacks.onBuildingInfo(def);
       }
+    } else if (callbacks.onCropBarContext) {
+      callbacks.onCropBarContext(false);
     }
   }
 
@@ -497,17 +540,20 @@
     const cam = EGV.RENDERER.camera;
     const factor = e.deltaY < 0 ? 1.1 : 0.91;
     cam.zoom = Math.min(cam.maxZoom, Math.max(cam.minZoom, cam.zoom * factor));
+    if (EGV.RENDERER.clampCamera) EGV.RENDERER.clampCamera();
   }
 
   function zoomBy(factor) {
     const cam = EGV.RENDERER.camera;
     cam.zoom = Math.min(cam.maxZoom, Math.max(cam.minZoom, cam.zoom * factor));
+    if (EGV.RENDERER.clampCamera) EGV.RENDERER.clampCamera();
   }
 
   EGV.INPUT = {
     interaction: interaction,
     init: init,
     setMode: setMode,
+    toggleXray: toggleXray,
     toggleMultiSelect: toggleMultiSelect,
     selectAllOfType: selectAllOfType,
     startBatchMove: startBatchMove,

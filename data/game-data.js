@@ -25,6 +25,8 @@
     mist: '#E9EFEF',
   };
 
+  const GRID_W = 24;
+  const GRID_H = 20;
   const GRID_SIZE = 20;
   const INITIAL_BOUNDS = { minX: 4, maxX: 15, minY: 4, maxY: 15 };
   const RIVER_X = 15;
@@ -513,6 +515,18 @@
       minX: 16, maxX: 19, minY: 16, maxY: 19,
       coins: 580, deeds: 4, minPop: 28,
     },
+    {
+      id: 'zone-ee1',
+      name: '晨霧東岸茶坡',
+      minX: 20, maxX: 23, minY: 4, maxY: 11,
+      coins: 480, deeds: 3, minPop: 22,
+    },
+    {
+      id: 'zone-ee2',
+      name: '遠山伯爵花園',
+      minX: 20, maxX: 23, minY: 12, maxY: 19,
+      coins: 640, deeds: 4, minPop: 30,
+    },
   ];
 
   const LEVELS = [
@@ -573,8 +587,7 @@
   ];
 
   const WEATHER_CYCLE = [
-    { id: 'sunny', name: '晴朗山谷', cropBoost: 1.0, duration: 75 },
-    { id: 'dusk', name: '暖金黃昏', cropBoost: 1.0, duration: 55 },
+    { id: 'sunny', name: '晴朗山谷', cropBoost: 1.0, duration: 90 },
     { id: 'rainy', name: '英倫細雨', cropBoost: 1.2, duration: 60 },
   ];
 
@@ -634,6 +647,8 @@
 
   EGV.DATA = {
     PALETTE,
+    GRID_W,
+    GRID_H,
     GRID_SIZE,
     INITIAL_BOUNDS,
     RIVER_X,

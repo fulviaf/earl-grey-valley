@@ -9,9 +9,9 @@
   const camera = {
     x: 0,
     y: 0,
-    zoom: 1,
-    minZoom: 0.58,
-    maxZoom: 1.65,
+    zoom: 1.38,
+    minZoom: 1.28,
+    maxZoom: 2.15,
   };
 
   let canvas = null;
@@ -65,12 +65,49 @@
     canvas.height = Math.floor(height * dpr);
   }
 
+  function getEffectiveMinZoom() {
+    // Guarantee viewport stays 100% inside the seamless extended valley apron even on wide monitors
+    return Math.max(camera.minZoom, (width || 1280) / 1860, (height || 720) / 1060);
+  }
+
+  function clampCamera() {
+    const minZ = getEffectiveMinZoom();
+    camera.zoom = Math.min(camera.maxZoom, Math.max(minZ, camera.zoom));
+
+    const gw = EGV.DATA.GRID_W || EGV.DATA.GRID_SIZE;
+    const gh = EGV.DATA.GRID_H || EGV.DATA.GRID_SIZE;
+    const padX = Math.max(120, (width * 0.5) / camera.zoom);
+    const padY = Math.max(90, (height * 0.5) / camera.zoom);
+
+    const worldMinX = isoRaw(-6, gh + 5).x + padX;
+    const worldMaxX = isoRaw(gw + 6, -5).x - padX;
+    const worldMinY = isoRaw(-5, -5).y + padY;
+    const worldMaxY = isoRaw(gw + 5, gh + 5).y - padY;
+
+    const minCamX = -worldMaxX;
+    const maxCamX = -worldMinX;
+    const minCamY = -worldMaxY;
+    const maxCamY = -worldMinY;
+
+    if (minCamX <= maxCamX) {
+      camera.x = Math.min(maxCamX, Math.max(minCamX, camera.x));
+    } else {
+      camera.x = (minCamX + maxCamX) * 0.5;
+    }
+    if (minCamY <= maxCamY) {
+      camera.y = Math.min(maxCamY, Math.max(minCamY, camera.y));
+    } else {
+      camera.y = (minCamY + maxCamY) * 0.5;
+    }
+  }
+
   function centerCamera() {
     // Center around middle of starting 12x12 clearing (gx=9.5, gy=9.5)
     const pt = isoRaw(9.5, 9.5);
     camera.x = -pt.x;
     camera.y = -pt.y + 18;
-    camera.zoom = width < 760 ? 0.78 : 1.02;
+    camera.zoom = Math.max(getEffectiveMinZoom(), width < 760 ? 0.82 : 1.04);
+    clampCamera();
     cameraTarget = null;
   }
 
@@ -270,65 +307,133 @@
     ctx.restore();
   }
 
-  function drawSurroundingWoodland(layer) {
+  function getVisibleGridBounds(padTiles) {
+    const pad = padTiles || 2;
+    const c0 = screenToGrid(0, 0);
+    const c1 = screenToGrid(width, 0);
+    const c2 = screenToGrid(0, height);
+    const c3 = screenToGrid(width, height);
+    return {
+      minX: Math.floor(Math.min(c0.gx, c1.gx, c2.gx, c3.gx)) - pad,
+      maxX: Math.ceil(Math.max(c0.gx, c1.gx, c2.gx, c3.gx)) + pad,
+      minY: Math.floor(Math.min(c0.gy, c1.gy, c2.gy, c3.gy)) - pad,
+      maxY: Math.ceil(Math.max(c0.gy, c1.gy, c2.gy, c3.gy)) + pad,
+    };
+  }
+
+  function collectOuterWoodlandProps(elevated) {
+    // #3: Breathable, naturally clumped Cotswold pine groves on the endless outer meadow (zero cluttered polka-dot spam!)
+    const gw = EGV.DATA.GRID_W || EGV.DATA.GRID_SIZE;
+    const gh = EGV.DATA.GRID_H || EGV.DATA.GRID_SIZE;
+    const vis = getVisibleGridBounds(2);
     const z = camera.zoom;
-    // Split into 'back' (behind northern hills/meadow) and 'front' (south/lower borders)
-    // so no outer pine tree is ever sliced in half by ground tiles or mist polygons!
-    const backTrees = [
-      // Far west hillside (well clear of zone-nw/zone-sw edges)
-      [-2.4, 5.2], [-2.8, 8.6], [-2.5, 12.2], [-2.9, 15.6],
-      [-3.9, 7.2], [-3.8, 11.4],
-      // Far east hillside (well clear of railway & zone-ne/zone-se edges)
-      [21.6, 4.4], [22.2, 8.0], [21.8, 11.8], [22.4, 15.2],
-      [23.2, 6.2], [23.1, 13.4],
-    ];
-    const frontTrees = [
-      // South foreground hillside framing the valley cleanly outside the 20x20 diamond
-      [2.2, 21.6], [6.4, 21.9], [10.4, 21.6], [14.4, 22.0], [18.2, 21.7],
-      [4.5, 22.9], [12.5, 22.8], [16.8, 22.9],
-      [-1.8, 19.6], [21.4, 19.4],
-    ];
-    const list = layer === 'front' ? frontTrees : backTrees;
-    list.forEach(function (t, i) {
-      const p = gridToScreen(t[0], t[1]);
-      ctx.save();
-      ctx.globalAlpha = layer === 'front' ? (i % 2 === 0 ? 0.88 : 0.78) : (i % 3 === 0 ? 0.62 : 0.76);
-      drawPineTree(p.x, p.y, z * (0.86 + (i % 3) * 0.13));
-      ctx.restore();
-    });
+    const cullPad = TILE_W * 2.2 * z;
+
+    for (let gy = vis.minY; gy <= vis.maxY; gy++) {
+      for (let gx = vis.minX; gx <= vis.maxX; gx++) {
+        const insidePlayable = gx >= 0 && gx < gw && gy >= 4 && gy < gh;
+        if (insidePlayable) continue;
+        // Keep railway corridor, station/depot footprint, and extended creek clear of trees
+        if (gy >= 1 && gy <= 3) continue;
+        if (gx >= 8 && gx <= 17 && gy >= -2 && gy <= 3) continue;
+        if (gx === EGV.DATA.RIVER_X && gy >= 2) continue;
+
+        const pt = gridToScreen(gx, gy);
+        if (!isPointVisible(pt.x, pt.y, cullPad)) continue;
+
+        // Low-frequency clumped grove mask -> natural spacious Cotswold woodland clusters + open meadows!
+        const grove = 0.5 + 0.5 * Math.sin(gx * 0.45 + 0.7) * Math.cos(gy * 0.45 - 0.5);
+        const h1 = Math.sin(gx * 127.1 + gy * 311.7) * 43758.5453;
+        const rnd = h1 - Math.floor(h1);
+        const density = grove > 0.56 ? 0.24 : 0.08;
+        if (rnd > density) continue;
+
+        const h2 = Math.sin(gx * 269.5 + gy * 183.3) * 43758.5453;
+        const rnd2 = h2 - Math.floor(h2);
+        // Authentic British Cotswold mix: oak+birch cluster (22%), oak+pine cluster (20%), broad oaks (24%), woodland bushes (18%), wildflowers (16%)!
+        const propType = rnd2 < 0.22
+          ? 'forest-cluster'
+          : (rnd2 < 0.42 ? 'forest-cluster-pine' : (rnd2 < 0.66 ? 'oak-tree' : (rnd2 < 0.84 ? 'woodland-bush' : 'wildflower-meadow')));
+
+        // Sub-tile organic jitter + deterministic mirror so woodland feels 100% hand-painted & natural
+        const jx = (rnd - 0.5) * 0.46;
+        const jy = (rnd2 - 0.5) * 0.46;
+        elevated.push({
+          kind: 'wild-prop',
+          propType: propType,
+          gx: gx + jx,
+          gy: gy + jy,
+          flip: rnd2 > 0.5,
+          scale: 0.88 + (rnd / density) * 0.24,
+          depth: gx + gy + jx + jy + 0.1,
+        });
+      }
+    }
+  }
+
+  // #3: Soft translucent isometric river shimmer & micro sunlight sparkles (replaces harsh solid white lines)
+  function drawSoftRiverShimmer(cx, cy, w, h, z, seed) {
+    ctx.save();
+    const drift = ((animTime * 0.42 + seed * 0.37) % 1);
+    const sx = cx + (0.28 - drift * 0.56) * w * 0.38;
+    const sy = cy + h * (0.28 + drift * 0.44);
+    const fade = Math.sin(drift * Math.PI);
+    const alpha = 0.22 * fade;
+    if (alpha > 0.02) {
+      const len = 13 * z;
+      const g = ctx.createLinearGradient(sx - len * 0.5, sy + len * 0.25, sx + len * 0.5, sy - len * 0.25);
+      g.addColorStop(0, 'rgba(244, 253, 253, 0)');
+      g.addColorStop(0.5, 'rgba(244, 253, 253, ' + alpha.toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(244, 253, 253, 0)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 2.1 * z;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx - len * 0.5, sy + len * 0.25);
+      ctx.lineTo(sx + len * 0.5, sy - len * 0.25);
+      ctx.stroke();
+    }
+    // Delicate occasional sunlit sparkle mote
+    const spark = Math.pow(0.5 + 0.5 * Math.sin(animTime * 3.1 + seed * 4.3), 4);
+    if (spark > 0.25) {
+      const spX = cx + Math.sin(seed * 7.1) * w * 0.14;
+      const spY = cy + h * (0.42 + Math.cos(seed * 5.3) * 0.14);
+      ctx.fillStyle = 'rgba(255, 253, 245, ' + (spark * 0.42).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(spX, spY, 1.35 * z, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawNorthernLandmarks(state) {
     const z = camera.zoom;
     const grassTex = EGV.ASSETS.getTerrainImage('grass-tile');
+    const gw = EGV.DATA.GRID_W || EGV.DATA.GRID_SIZE;
 
-    // Extended scenic green hillside meadow (gy = -2..3) using the EXACT SAME grass-tile.png texture as the main valley
-    // so Train Station, Truck Depot, and hillside pines sit seamlessly on one unified textured meadow (zero flat checkerboard!)
-    for (let gy = -2; gy < 4; gy++) {
-      for (let gx = 0; gx < EGV.DATA.GRID_SIZE; gx++) {
+    // #1: True 100% Full-Screen Endless Meadow (dynamically covers all 4 screen corners at ANY aspect ratio!)
+    const vis = getVisibleGridBounds(2);
+    const cullPad = TILE_W * 1.5 * z;
+    for (let gy = vis.minY; gy < 4; gy++) {
+      for (let gx = vis.minX; gx <= vis.maxX; gx++) {
         const pt = gridToScreen(gx, gy);
         const w = TILE_W * z;
         const h = TILE_H * z;
+        if (!isPointVisible(pt.x, pt.y + h * 0.5, cullPad)) continue;
+        const outerDist = Math.max(0, -gx, gx - (gw - 1), -gy);
         if (grassTex) {
-          drawClippedDiamondTile(pt.x, pt.y, w + 1, h + 1, grassTex);
-          if (gy < 0) {
-            // Subtle distant hillside atmospheric veil for gentle depth
-            drawDiamond(pt.x, pt.y, w + 0.8, h + 0.8, 'rgba(130, 156, 138, 0.22)', null);
+          drawClippedDiamondTile(pt.x, pt.y, w + 1.4, h + 1.4, grassTex);
+          if (outerDist > 0) {
+            const veil = Math.min(0.18, 0.04 + outerDist * 0.016);
+            drawDiamond(pt.x, pt.y, w + 1.0, h + 1.0, 'rgba(48, 76, 56, ' + veil.toFixed(3) + ')', null);
           } else if ((gx + gy) % 2 === 1) {
             drawDiamond(pt.x, pt.y, w + 0.7, h + 0.7, 'rgba(47, 74, 54, 0.045)', null);
           }
         } else {
-          const fill = gy < 0
+          const fill = outerDist > 0
             ? ((gx + gy) % 2 === 0 ? '#84A088' : '#7E9A82')
             : ((gx + gy) % 2 === 0 ? '#9AB69F' : '#91AE96');
-          drawDiamond(pt.x, pt.y, w + 0.8, h + 0.8, fill, null);
-        }
-
-        // Woodland pine ridge along the back hillside (gy = -2 & -1, cleanly framing station & truck depot with breathing room)
-        if (gy === -2 && gx % 2 === 0 && gx !== 14 && gx !== 16) {
-          drawPineTree(pt.x, pt.y + h * 0.5, z * 0.94);
-        } else if (gy === -1 && (gx < 6 || gx > 16) && gx % 2 === 1) {
-          drawPineTree(pt.x, pt.y + h * 0.5, z * 0.88);
+          drawDiamond(pt.x, pt.y, w + 1.0, h + 1.0, fill, null);
         }
       }
     }
@@ -345,32 +450,20 @@
         drawDiamond(rpt.x, rpt.y, cTileW + 0.8, cTileH + 0.8, '#6EBABA', null);
       }
       // Subtle animated water shimmer emerging from the railway culvert
-      const rx = rpt.x + Math.sin(animTime * 1.7 + rgy) * 4 * z;
-      const ry = rpt.y + cTileH * 0.48 + ((animTime * 10 + rgy * 7) % (cTileH * 0.35));
-      ctx.strokeStyle = 'rgba(250, 248, 245, 0.52)';
-      ctx.lineWidth = 1.15 * z;
-      ctx.beginPath();
-      ctx.moveTo(rx - 5 * z, ry);
-      ctx.lineTo(rx + 5 * z, ry - 1.8 * z);
-      ctx.stroke();
+      drawSoftRiverShimmer(rpt.x, rpt.y, cTileW, cTileH, z, rgy * 2.1);
     });
 
-    // 1. 3D Miniature Railway Embankment, Crushed-Stone Ballast, 3D Wooden Sleepers & Highlighted Twin Steel Rails
-    // Bounded strictly inside the valley meadow (gx = 0.08..19.92) with soft mist/meadow edge fades at both ends!
+    // #2: Continuous Edge-to-Edge 3D Miniature Railway (Ballast, Gravel, Wooden Sleepers & Steel Rails 100% synced!)
     const trackY = 2.42;
-    const startPt = gridToScreen(0.08, trackY);
-    const endPt = gridToScreen(19.92, trackY);
+    const railMinX = Math.floor(vis.minX) - 2;
+    const railMaxX = Math.ceil(vis.maxX) + 2;
+    const startPt = gridToScreen(railMinX, trackY);
+    const endPt = gridToScreen(railMaxX, trackY);
     ctx.save();
     ctx.lineCap = 'butt';
 
-    // Helper: create a gradient along the railway that fades smoothly into the meadow at both ends
     function makeTrackFadeGrad(r, g, b, maxA) {
-      const grad = ctx.createLinearGradient(startPt.x, startPt.y, endPt.x, endPt.y);
-      grad.addColorStop(0.0, 'rgba(' + r + ',' + g + ',' + b + ',0)');
-      grad.addColorStop(0.065, 'rgba(' + r + ',' + g + ',' + b + ',' + maxA + ')');
-      grad.addColorStop(0.935, 'rgba(' + r + ',' + g + ',' + b + ',' + maxA + ')');
-      grad.addColorStop(1.0, 'rgba(' + r + ',' + g + ',' + b + ',0)');
-      return grad;
+      return 'rgba(' + r + ',' + g + ',' + b + ',' + maxA + ')';
     }
 
     // 1a. Soft grass-to-ballast feathered earth/moss verge so embankment merges organically into meadow
@@ -405,11 +498,11 @@
     ctx.lineTo(endPt.x + 2.2 * z, endPt.y - 3.6 * z);
     ctx.stroke();
 
-    // 1e. Deterministic crushed-stone gravel pebbles scattered inside the meadow bounds (with end fade)
-    for (let gIdx = 0; gIdx < 150; gIdx++) {
-      const gt = 0.25 + (gIdx / 150) * 19.5;
-      const edgeFade = Math.min(1, Math.min(gt - 0.15, 19.85 - gt) / 1.1);
-      if (edgeFade <= 0.05) continue;
+    // 1e. Deterministic crushed-stone gravel pebbles across full visible railway span
+    const gravelStart = Math.floor(railMinX * 6);
+    const gravelEnd = Math.ceil(railMaxX * 6);
+    for (let gIdx = gravelStart; gIdx <= gravelEnd; gIdx++) {
+      const gt = gIdx / 6;
       const hash = Math.sin(gIdx * 127.1 + 311.7) * 43758.5453;
       const frac = hash - Math.floor(hash);
       const hash2 = Math.sin(gIdx * 269.5 + 183.3) * 43758.5453;
@@ -417,20 +510,18 @@
       const gyOff = (frac - 0.5) * 0.44;
       const gp = gridToScreen(gt, trackY + gyOff);
       ctx.fillStyle = frac2 > 0.5
-        ? 'rgba(235, 228, 216, ' + (0.58 * edgeFade).toFixed(2) + ')'
-        : 'rgba(98, 88, 76, ' + (0.45 * edgeFade).toFixed(2) + ')';
+        ? 'rgba(235, 228, 216, 0.58)'
+        : 'rgba(98, 88, 76, 0.45)';
       ctx.beginPath();
       ctx.ellipse(gp.x, gp.y, (1.1 + frac2 * 1.1) * z, (0.65 + frac * 0.55) * z, 0.46, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 1f. 3D Wooden Sleepers (ties) strictly inside meadow bounds with smooth edge fade
-    for (let t = 0.30; t <= 19.70; t += 0.36) {
-      const edgeFade = Math.min(1, Math.min(t - 0.15, 19.85 - t) / 1.05);
-      if (edgeFade <= 0.05) continue;
+    // 1f. 3D Wooden Sleepers (ties) continuously aligned across the entire visible railway span!
+    const tieStart = Math.floor(railMinX / 0.36) * 0.36;
+    for (let t = tieStart; t <= railMaxX; t += 0.36) {
       const p1 = gridToScreen(t, trackY - 0.22);
       const p2 = gridToScreen(t, trackY + 0.22);
-      ctx.globalAlpha = edgeFade;
       // Grounded sleeper contact shadow
       ctx.strokeStyle = 'rgba(34, 28, 22, 0.30)';
       ctx.lineWidth = 3.2 * z;
@@ -460,12 +551,11 @@
       ctx.lineTo(p2.x + 0.3 * z, p2.y - 0.5 * z);
       ctx.stroke();
     }
-    ctx.globalAlpha = 1;
 
-    // 1g. Twin 3D Steel Rails with smooth end fade-out at meadow borders
+    // 1g. Twin 3D Steel Rails spanning continuously edge-to-edge
     [trackY - 0.12, trackY + 0.12].forEach(function (ry) {
-      const a = gridToScreen(0.08, ry);
-      const b = gridToScreen(19.92, ry);
+      const a = gridToScreen(railMinX, ry);
+      const b = gridToScreen(railMaxX, ry);
       // Rail base / web shadow onto sleepers
       ctx.strokeStyle = makeTrackFadeGrad(28, 34, 36, 0.46);
       ctx.lineWidth = 2.4 * z;
@@ -517,36 +607,39 @@
       const crownY = (bL.y + bR.y) * 0.5 - wallH * 0.96;
 
       ctx.save();
-      // 1. Soft water shadow cast by the stone culvert onto the emerging creek
-      ctx.fillStyle = 'rgba(22, 46, 52, 0.30)';
+      // 1. Soft feathered water shadow cast by the stone viaduct onto the emerging creek
+      const shGrad = ctx.createLinearGradient(crownX, (bL.y + bR.y) * 0.5, crownX - 14 * z, (bL.y + bR.y) * 0.5 + 9 * z);
+      shGrad.addColorStop(0, 'rgba(18, 36, 42, 0.36)');
+      shGrad.addColorStop(1, 'rgba(18, 36, 42, 0)');
+      ctx.fillStyle = shGrad;
       ctx.beginPath();
       ctx.moveTo(bL.x, bL.y);
       ctx.lineTo(bR.x, bR.y);
-      ctx.lineTo(bR.x - 11 * z, bR.y + 6.5 * z);
-      ctx.lineTo(bL.x - 11 * z, bL.y + 6.5 * z);
+      ctx.lineTo(bR.x - 13 * z, bR.y + 8 * z);
+      ctx.lineTo(bL.x - 13 * z, bL.y + 8 * z);
       ctx.closePath();
       ctx.fill();
 
-      // 2. Dark recessed stone culvert tunnel opening spanning exact river banks bL -> crown -> bR
-      ctx.fillStyle = '#1D2C30';
+      // 2. Deep shaded barrel-vault culvert tunnel opening
+      const tunnelGrad = ctx.createLinearGradient(crownX, crownY - 4 * z, crownX, (bL.y + bR.y) * 0.5 + 2 * z);
+      tunnelGrad.addColorStop(0, '#101A1D');
+      tunnelGrad.addColorStop(0.65, '#1D2D32');
+      tunnelGrad.addColorStop(1, '#283E44');
+      ctx.fillStyle = tunnelGrad;
       ctx.beginPath();
       ctx.moveTo(bL.x, bL.y + 0.8 * z);
-      ctx.quadraticCurveTo(crownX, crownY - 4.2 * z, bR.x, bR.y + 0.8 * z);
+      ctx.quadraticCurveTo(crownX, crownY - 4.4 * z, bR.x, bR.y + 0.8 * z);
       ctx.closePath();
       ctx.fill();
 
-      // Deeper inner shadow inside tunnel
-      ctx.fillStyle = '#121D20';
-      ctx.beginPath();
-      ctx.moveTo(bL.x + 4 * z, bL.y + 0.4 * z);
-      ctx.quadraticCurveTo(crownX + 1.5 * z, crownY - 1.5 * z, bR.x - 4 * z, bR.y + 0.4 * z);
-      ctx.closePath();
-      ctx.fill();
-
-      // 3. Masonry headwall face WITH the arch cleanly cut out
-      ctx.fillStyle = '#BEB3A1';
-      ctx.strokeStyle = '#7D7262';
-      ctx.lineWidth = 1.0 * z;
+      // 3. Sculpted weathered limestone masonry headwall with warm sunlit gradient
+      const wallGrad = ctx.createLinearGradient(tL.x, tL.y, pR.x, pR.y);
+      wallGrad.addColorStop(0, '#D4C8B4');
+      wallGrad.addColorStop(0.55, '#BEB099');
+      wallGrad.addColorStop(1, '#9B8D76');
+      ctx.fillStyle = wallGrad;
+      ctx.strokeStyle = '#6E6250';
+      ctx.lineWidth = 0.9 * z;
       ctx.beginPath();
       ctx.moveTo(tL.x, tL.y);
       ctx.lineTo(tR.x, tR.y);
@@ -558,45 +651,70 @@
       ctx.fill();
       ctx.stroke();
 
-      // Subtle stone block coursing lines on both equal piers
-      ctx.strokeStyle = 'rgba(104, 94, 80, 0.36)';
-      ctx.lineWidth = 0.85 * z;
+      // Ashlar stone block courses & vertical mortar joints on both piers
+      ctx.strokeStyle = 'rgba(92, 80, 64, 0.34)';
+      ctx.lineWidth = 0.75 * z;
       ctx.beginPath();
-      ctx.moveTo(pL.x, pL.y - wallH * 0.48);
-      ctx.lineTo(bL.x, bL.y - wallH * 0.48);
-      ctx.moveTo(bR.x, bR.y - wallH * 0.48);
-      ctx.lineTo(pR.x, pR.y - wallH * 0.48);
+      for (let row = 1; row <= 2; row++) {
+        const f = row * 0.33;
+        ctx.moveTo(pL.x, pL.y - wallH * f);
+        ctx.lineTo(bL.x, bL.y - wallH * f);
+        ctx.moveTo(bR.x, bR.y - wallH * f);
+        ctx.lineTo(pR.x, pR.y - wallH * f);
+      }
+      const midLX = (pL.x + bL.x) * 0.5, midLY = (pL.y + bL.y) * 0.5;
+      const midRX = (bR.x + pR.x) * 0.5, midRY = (bR.y + pR.y) * 0.5;
+      ctx.moveTo(midLX, midLY - wallH * 0.33);
+      ctx.lineTo(midLX, midLY - wallH * 0.66);
+      ctx.moveTo(midRX, midRY - wallH * 0.33);
+      ctx.lineTo(midRX, midRY - wallH * 0.66);
       ctx.stroke();
 
-      // Grounded grass contact shadow beneath left & right piers
-      ctx.fillStyle = 'rgba(30, 42, 32, 0.28)';
+      // Soft grounded contact shadow beneath left & right stone piers
+      ctx.fillStyle = 'rgba(26, 38, 28, 0.30)';
       ctx.beginPath();
-      ctx.moveTo(pL.x - 2 * z, pL.y + 1.4 * z);
+      ctx.moveTo(pL.x - 2 * z, pL.y + 1.5 * z);
       ctx.lineTo(bL.x, bL.y + 1.2 * z);
-      ctx.lineTo(bL.x, bL.y - 0.5 * z);
-      ctx.lineTo(pL.x, pL.y - 0.5 * z);
+      ctx.lineTo(bL.x, bL.y - 0.4 * z);
+      ctx.lineTo(pL.x, pL.y - 0.4 * z);
       ctx.closePath();
       ctx.fill();
       ctx.beginPath();
       ctx.moveTo(bR.x, bR.y + 1.2 * z);
-      ctx.lineTo(pR.x + 2 * z, pR.y + 1.4 * z);
-      ctx.lineTo(pR.x, pR.y - 0.5 * z);
-      ctx.lineTo(bR.x, bR.y - 0.5 * z);
+      ctx.lineTo(pR.x + 2 * z, pR.y + 1.5 * z);
+      ctx.lineTo(pR.x, pR.y - 0.4 * z);
+      ctx.lineTo(bR.x, bR.y - 0.4 * z);
       ctx.closePath();
       ctx.fill();
 
-      // 4. Sculpted cream limestone voussoir arch ring framing the opening
-      ctx.strokeStyle = '#DDD3C2';
-      ctx.lineWidth = 2.2 * z;
+      // 4. Sculpted cream limestone voussoir arch ring with radial stone joints
+      ctx.strokeStyle = '#DFD5C3';
+      ctx.lineWidth = 2.6 * z;
       ctx.beginPath();
-      ctx.moveTo(bL.x, bL.y - 0.5 * z);
-      ctx.quadraticCurveTo(crownX, crownY - 4.8 * z, bR.x, bR.y - 0.5 * z);
+      ctx.moveTo(bL.x, bL.y - 0.4 * z);
+      ctx.quadraticCurveTo(crownX, crownY - 4.8 * z, bR.x, bR.y - 0.4 * z);
       ctx.stroke();
 
+      ctx.strokeStyle = 'rgba(98, 86, 70, 0.48)';
+      ctx.lineWidth = 0.75 * z;
+      for (let v = 1; v <= 6; v++) {
+        const t = v / 7;
+        const it = 1 - t;
+        const ax = it * it * bL.x + 2 * it * t * crownX + t * t * bR.x;
+        const ay = it * it * (bL.y - 0.4 * z) + 2 * it * t * (crownY - 4.8 * z) + t * t * (bR.y - 0.4 * z);
+        ctx.beginPath();
+        ctx.moveTo(ax, ay - 1.3 * z);
+        ctx.lineTo(ax, ay + 1.3 * z);
+        ctx.stroke();
+      }
+
       // 5. Sunlit cream limestone top coping deck connecting headwall cleanly to south railway ballast
-      ctx.fillStyle = '#E2D8C7';
-      ctx.strokeStyle = '#9D917E';
-      ctx.lineWidth = 0.95 * z;
+      const deckGrad = ctx.createLinearGradient(cL.x, cL.y, tR.x, tR.y);
+      deckGrad.addColorStop(0, '#EBE2D2');
+      deckGrad.addColorStop(1, '#D2C5AE');
+      ctx.fillStyle = deckGrad;
+      ctx.strokeStyle = '#8C7F6B';
+      ctx.lineWidth = 0.9 * z;
       ctx.beginPath();
       ctx.moveTo(cL.x, cL.y);
       ctx.lineTo(cR.x, cR.y);
@@ -605,93 +723,29 @@
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-
-      // Tiny sage-green moss tufts at the base of both piers
-      ctx.fillStyle = 'rgba(104, 134, 92, 0.78)';
-      ctx.beginPath();
-      ctx.arc(pL.x + 4 * z, pL.y - 1.5 * z, 2.2 * z, 0, Math.PI * 2);
-      ctx.arc(pR.x - 4 * z, pR.y - 1.5 * z, 2.2 * z, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Gentle sparkling white water foam emerging cleanly out of the culvert arch
-      const foamShift = (animTime * 6) % (5 * z);
-      ctx.strokeStyle = 'rgba(250, 252, 250, 0.62)';
-      ctx.lineWidth = 1.2 * z;
-      ctx.beginPath();
-      ctx.moveTo(crownX - 7 * z - foamShift * 0.6, (bL.y + bR.y) * 0.5 + 2.5 * z + foamShift * 0.4);
-      ctx.quadraticCurveTo(
-        crownX - foamShift * 0.6, (bL.y + bR.y) * 0.5 + 4.8 * z + foamShift * 0.4,
-        crownX + 7 * z - foamShift * 0.6, (bL.y + bR.y) * 0.5 + 2.5 * z + foamShift * 0.4
-      );
-      ctx.stroke();
       ctx.restore();
     })();
     ctx.restore();
 
-    // 2. Vintage British Train Station — Mathematically aligned to EXACT 2:1 isometric grid (±0.500 slopes!)
-    // Measured raw train-station.png slopes: mL = +0.3838, mR = -0.4078, bottom corner = (229, 285) of 384x286.
-    // Vertical-preserving affine transform: x' = x, y' = 1.2633 * y + 0.0151 * x
-    // -> Maps BOTH platform edges to EXACTLY +0.500 (parallel to rails) and -0.500 (parallel to grid) while keeping all walls 100% vertical!
+    // 2. Vintage British Train Station — Native 2:1 isometric miniature (gentle scaleY=0.90 aligns stone platform parallel to -26.57° rails!)
     const stationImg = EGV.ASSETS.getBuildingImage('train-station');
-    const tipAnchor = gridToScreen(11.42, 2.64); // Exact bottom-front corner of platform/track locked flush onto trackY = 2.42!
-    const stCenter = gridToScreen(9.85, 1.55);
+    const stCenter = gridToScreen(10.05, 1.33);
 
-    // Tight isometric diamond AO shadow & soft cast shadow tracing the exact aligned stone platform base
-    const sA = gridToScreen(8.15, 0.55);
-    const sB = gridToScreen(11.45, 0.55);
-    const sC = gridToScreen(11.45, 2.66);
-    const sD = gridToScreen(8.15, 2.66);
-    ctx.save();
-    // Soft directional morning cast shadow onto adjacent grass
-    ctx.beginPath();
-    ctx.moveTo(sA.x + 10 * z, sA.y + 6 * z);
-    ctx.lineTo(sB.x + 10 * z, sB.y + 6 * z);
-    ctx.lineTo(sC.x + 10 * z, sC.y + 6 * z);
-    ctx.lineTo(sD.x + 10 * z, sD.y + 6 * z);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(26, 38, 30, 0.16)';
-    ctx.fill();
-
-    // Tight dark ground-contact AO shadow directly along the stone platform bottom edges (zero floating gap!)
-    ctx.beginPath();
-    ctx.moveTo(sA.x, sA.y + 1 * z);
-    ctx.lineTo(sB.x + 2 * z, sB.y + 2 * z);
-    ctx.lineTo(sC.x + 2 * z, sC.y + 3 * z);
-    ctx.lineTo(sD.x - 1 * z, sD.y + 3 * z);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(22, 32, 25, 0.34)';
-    ctx.fill();
-    ctx.restore();
+    // Unified two-layer grounded contact shadow beneath the station's 1:1 isometric stone platform
+    const stBaseTop = gridToScreen(8.80, -0.33);
+    drawDiamond(stBaseTop.x + 8 * z, stBaseTop.y + 4 * z, TILE_W * 2.50 * z, TILE_H * 2.50 * z, 'rgba(26, 38, 30, 0.15)', null);
+    drawDiamond(stBaseTop.x, stBaseTop.y + 1.5 * z, TILE_W * 2.42 * z, TILE_H * 2.42 * z, 'rgba(22, 32, 25, 0.28)', null);
 
     if (stationImg) {
-      const tw = TILE_W * 2.68 * z;
-      const sxScale = tw / stationImg.naturalWidth;
-      const syFactor = 1.2633;
-      const skewY = 0.0151;
-      const tipX = 229;
-      const tipY = 285;
+      const tw = TILE_W * 2.50 * z;
+      const th = tw * (stationImg.naturalHeight / stationImg.naturalWidth);
+      const stTip = gridToScreen(11.30, 2.13);
+      const stX = stTip.x - tw * 0.50;
+      const stY = stTip.y - th + 3 * z;
+      ctx.drawImage(stationImg, stX, stY, tw, th);
 
-      // Apply exact vertical-preserving affine transform anchored at bottom tip (229, 285) -> tipAnchor
-      ctx.save();
-      ctx.translate(tipAnchor.x, tipAnchor.y);
-      ctx.transform(sxScale, skewY * sxScale, 0, syFactor * sxScale, 0, 0);
-      ctx.drawImage(stationImg, -tipX, -tipY);
-      ctx.restore();
-
-      // Grounding grass tufts hugging the right-rear stone foundation corner for natural hillside integration
-      const grassCorner = gridToScreen(11.45, 1.55);
-      ctx.fillStyle = '#6A8B70';
-      ctx.beginPath();
-      ctx.arc(grassCorner.x + 4 * z, grassCorner.y + 2 * z, 3.6 * z, 0, Math.PI * 2);
-      ctx.arc(grassCorner.x + 8 * z, grassCorner.y + 4 * z, 2.8 * z, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Transform station chimney coordinate (x=270, y=18 in raw image) into screen space for exact smoke!
-      const chDx = 270 - tipX;
-      const chDy = 18 - tipY;
-      const chScreenX = tipAnchor.x + chDx * sxScale;
-      const chScreenY = tipAnchor.y + (skewY * chDx + syFactor * chDy) * sxScale;
-      drawChimneySmoke(chScreenX, chScreenY, 2, z, '250, 248, 245');
+      // Pixel-verified train-station.png brick chimney (x = 67.5%, y = 3.5%)
+      drawChimneySmoke(stX + tw * 0.675, stY + th * 0.035, 3, z, '250, 248, 245');
     } else {
       const stW = TILE_W * 2.1 * z;
       const stH = TILE_H * 1.05 * z;
@@ -699,150 +753,25 @@
       drawPitchedRoof(stCenter.x, stCenter.y - 8 * z, stW * 1.05, stH * 1.05, 16 * z, '#66CCCC', '#4E9E9E', '#D4AF37');
     }
 
-    // 3. Valley Express Truck Depot — Horizontally mirrored + mathematically aligned to EXACT 2:1 isometric grid (±0.500 slopes!)
-    // Mirroring aligns the depot's doorway, loading dock & vintage pickup truck in the EXACT SAME direction as Train Station along the railway!
-    // Raw slopes (mL=+0.4681, mR=-0.4574) -> after X-flip: mL'=+0.4574, mR'=-0.4681.
-    // Vertical-preserving affine transform: x' = -x, y' = 1.0805 * y - 0.0058 * x
-    // -> Maps BOTH the flipped pickup truck axis (+0.500) AND the right stone gable wall (-0.500) cleanly to the 2:1 grid!
-    const trPt = gridToScreen(14.62, 0.82);
+    // 3. Valley Express Truck Depot — Native 2:1 isometric miniature (gentle scaleY=0.90 + flush trackside setback!)
+    const trPt = gridToScreen(14.55, 0.86);
     const truckImg = EGV.ASSETS.getBuildingImage('truck-depot');
     if (truckImg) {
-      const tw = TILE_W * 2.12 * z;
-      const sxScale = tw / truckImg.naturalWidth;
-      const syFactor = 1.0805;
-      const skewY = -0.0058;
-      // Anchor point in raw image: bottom-center of depot + truck footprint (x=192, y=282)
-      const ancX = 192;
-      const ancY = 282;
-      const anchorX = trPt.x;
-      const anchorY = trPt.y + 12 * z;
+      const tw = TILE_W * 2.24 * z;
+      const th = tw * (truckImg.naturalHeight / truckImg.naturalWidth);
+      const trBaseTop = gridToScreen(13.45, -0.14);
+      const trTip = gridToScreen(15.65, 2.06);
 
-      // Helper mapping raw truck-depot.png pixel (rx, ry) -> exact mirrored screen coordinate under the affine transform
-      const mapDepot = function (rx, ry) {
-        const dx = rx - ancX;
-        const dy = ry - ancY;
-        return {
-          x: anchorX - dx * sxScale,
-          y: anchorY + (skewY * dx + syFactor * dy) * sxScale,
-        };
-      };
+      // Soft two-layer isometric diamond ground shadow hugging the timber-framed courtyard
+      drawDiamond(trBaseTop.x + 8 * z, trBaseTop.y + 4 * z, TILE_W * 2.24 * z, TILE_H * 2.24 * z, 'rgba(24, 34, 26, 0.15)', null);
+      drawDiamond(trBaseTop.x, trBaseTop.y + 1.5 * z, TILE_W * 2.16 * z, TILE_H * 2.16 * z, 'rgba(20, 30, 22, 0.26)', null);
 
-      ctx.save();
-      // 3a. Very subtle feathered countryside packed-earth yard wear beneath flipped dock & truck
-      const yardC = mapDepot(220, 260);
-      const yardGrad = ctx.createRadialGradient(yardC.x, yardC.y, 10 * z, yardC.x, yardC.y, 68 * z);
-      yardGrad.addColorStop(0, 'rgba(156, 142, 118, 0.20)');
-      yardGrad.addColorStop(0.6, 'rgba(156, 142, 118, 0.08)');
-      yardGrad.addColorStop(1, 'rgba(156, 142, 118, 0)');
-      ctx.fillStyle = yardGrad;
-      ctx.beginPath();
-      ctx.ellipse(yardC.x, yardC.y, 68 * z, 32 * z, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const trX = trTip.x - tw * 0.50;
+      const trY = trTip.y - th + 3 * z;
+      ctx.drawImage(truckImg, trX, trY, tw, th);
 
-      // Global top-left sun cast vector matching train-station.png & all valley buildings: (+8*z, +4*z)
-      const sunDx = 8 * z;
-      const sunDy = 4 * z;
-
-      // 3b. Shed stone foundation: directional cast shadow (global sun vector) + tight contact AO
-      const shBackL = mapDepot(18, 229);
-      const shStoneC = mapDepot(112, 273);
-      const shDockF = mapDepot(148, 290);
-      const shMidR  = mapDepot(274, 214);
-      const shBackR = mapDepot(165, 165);
-      // Soft directional cast shadow strictly along (+sunDx, +sunDy)
-      ctx.fillStyle = 'rgba(24, 34, 26, 0.15)';
-      ctx.beginPath();
-      ctx.moveTo(shBackL.x + sunDx, shBackL.y + sunDy);
-      ctx.lineTo(shDockF.x + sunDx, shDockF.y + sunDy);
-      ctx.lineTo(shMidR.x + sunDx, shMidR.y + sunDy);
-      ctx.lineTo(shBackR.x + sunDx, shBackR.y + sunDy);
-      ctx.closePath();
-      ctx.fill();
-      // Tight ground-contact AO directly under stone plinth & dock footprint
-      ctx.fillStyle = 'rgba(22, 30, 24, 0.30)';
-      ctx.beginPath();
-      ctx.moveTo(shBackL.x, shBackL.y + 0.8 * z);
-      ctx.lineTo(shStoneC.x, shStoneC.y + 1.2 * z);
-      ctx.lineTo(shDockF.x, shDockF.y + 1.2 * z);
-      ctx.lineTo(shMidR.x, shMidR.y + 1.0 * z);
-      ctx.lineTo(shBackR.x, shBackR.y + 0.6 * z);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(24, 32, 24, 0.34)';
-      ctx.lineWidth = 2.4 * z;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(shBackL.x, shBackL.y + 0.8 * z);
-      ctx.lineTo(shStoneC.x, shStoneC.y + 0.8 * z);
-      ctx.lineTo(shDockF.x, shDockF.y + 0.8 * z);
-      ctx.stroke();
-
-      // 3c. Physically accurate 4-wheel parallelogram chassis shadow (ZERO detached puddle below tires!)
-      const pFR = mapDepot(204, 281); // front-left (inner) tire after flip
-      const pFL = mapDepot(255, 306); // front-right (frontmost) tire after flip
-      const pRL = mapDepot(346, 260); // rear-right (leftmost) tire after flip
-      const pRR = mapDepot(296, 236); // rear-left (inner rear) tire after flip
-
-      // Directional cast shadow shifted along the EXACT same global sun vector (+6.5*z, +3.25*z)
-      const cDx = 6.5 * z;
-      const cDy = 3.25 * z;
-      ctx.fillStyle = 'rgba(24, 34, 26, 0.14)';
-      ctx.beginPath();
-      ctx.moveTo(pFR.x + cDx, pFR.y + cDy);
-      ctx.lineTo(pFL.x + cDx, pFL.y + cDy);
-      ctx.lineTo(pRL.x + cDx, pRL.y + cDy);
-      ctx.lineTo(pRR.x + cDx, pRR.y + cDy);
-      ctx.closePath();
-      ctx.fill();
-
-      // Tight under-chassis footprint shadow strictly BETWEEN the 4 wheels (never sticking out below tires!)
-      ctx.fillStyle = 'rgba(20, 28, 22, 0.30)';
-      ctx.beginPath();
-      ctx.moveTo(pFR.x, pFR.y);
-      ctx.lineTo(pFL.x, pFL.y);
-      ctx.lineTo(pRL.x, pRL.y);
-      ctx.lineTo(pRR.x, pRR.y);
-      ctx.closePath();
-      ctx.fill();
-
-      // Razor-thin tire contact slits aligned along +0.4636 rad (parallel to flipped wheelbase & railway!)
-      ctx.fillStyle = 'rgba(18, 24, 20, 0.48)';
-      ctx.beginPath();
-      ctx.ellipse(pFL.x + 0.5 * z, pFL.y + 0.4 * z, 6.2 * z, 1.9 * z, 0.4636, 0, Math.PI * 2);
-      ctx.ellipse(pRL.x + 0.5 * z, pRL.y + 0.4 * z, 6.0 * z, 1.8 * z, 0.4636, 0, Math.PI * 2);
-      ctx.ellipse(pFR.x + 0.5 * z, pFR.y + 0.4 * z, 5.2 * z, 1.6 * z, 0.4636, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // Draw truck-depot.png with exact horizontal-mirror + vertical-preserving 2:1 affine transform
-      ctx.save();
-      ctx.translate(anchorX, anchorY);
-      ctx.transform(-sxScale, skewY * sxScale, 0, syFactor * sxScale, 0, 0);
-      ctx.drawImage(truckImg, -ancX, -ancY);
-      ctx.restore();
-
-      // 3d. Subtle foreground grass blades kissing the bottom 1-2px of the stone foundation edge
-      ctx.save();
-      const baseTufts = [
-        { rx: 22, ry: 230, r: 2.3, c: '#66876B' },
-        { rx: 56, ry: 247, r: 2.0, c: '#709174' },
-        { rx: 94, ry: 265, r: 2.2, c: '#628368' },
-        { rx: 146, ry: 289, r: 2.0, c: '#6B8C70' },
-      ];
-      for (let bt = 0; bt < baseTufts.length; bt++) {
-        const bItem = baseTufts[bt];
-        const bp = mapDepot(bItem.rx, bItem.ry);
-        ctx.fillStyle = bItem.c;
-        ctx.beginPath();
-        ctx.arc(bp.x, bp.y + 0.5 * z, bItem.r * z, 0, Math.PI * 2);
-        ctx.arc(bp.x - bItem.r * 0.9 * z, bp.y + 0.8 * z, bItem.r * 0.72 * z, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // Transform brick chimney coordinate (x=88, y=18 in raw image) into exact mirrored screen space!
-      const chPt = mapDepot(88, 18);
-      drawChimneySmoke(chPt.x, chPt.y, 2, z, '250, 248, 245');
+      // Pixel-verified truck-depot.png brick chimney (x = 40.5%, y = 4.5%)
+      drawChimneySmoke(trX + tw * 0.405, trY + th * 0.045, 2, z, '250, 248, 245');
     } else {
       ctx.fillStyle = 'rgba(28, 40, 32, 0.26)';
       ctx.beginPath();
@@ -852,12 +781,14 @@
       drawPitchedRoof(trPt.x, trPt.y - 10 * z, TILE_W * 1.25 * z, TILE_H * 0.95 * z, 11 * z, '#C87D65', '#A55E49', '#FAF8F5');
       drawIsoBox(trPt.x - 14 * z, trPt.y + 18 * z, 28 * z, 14 * z, 11 * z, '#FAF8F5', '#66CCCC', '#45A9A9');
     }
-    // Restrained floating tag positioned cleanly ABOVE the red roof & chimney (never covering roof architecture!)
+    // Restrained Royal Parchment floating tag positioned proportionally right above the depot roof peak (#2)
     deferredTags.push({
       x: trPt.x + 4 * z,
-      y: trPt.y - 114 * z,
+      y: trPt.y - 86 * z,
       label: '山谷快遞貨車',
       accent: '#C87D65',
+      iconKind: 'truck',
+      hasAlert: state.truckOrders.some(function (o) { return o.cooldown <= 0 && EGV.STATE.hasIngredients(state, o.items); }),
     });
     hitRegions.truckDepot = { x: trPt.x, y: trPt.y - 12 * z, r: Math.max(40, 50 * z) };
 
@@ -872,9 +803,11 @@
 
     deferredTags.push({
       x: stCenter.x + 4 * z,
-      y: stCenter.y - 98 * z,
+      y: stCenter.y - 108 * z,
       label: state.train.isCarnival ? '嘉年華專列站' : '蒸汽火車站',
       accent: '#45A9A9',
+      iconKind: 'train',
+      hasAlert: state.train.status === 'arrived',
     });
     hitRegions.trainStation = { x: stCenter.x, y: stCenter.y - 10 * z, r: Math.max(42, 54 * z) };
   }
@@ -1124,19 +1057,45 @@
     const z = camera.zoom;
     const w = TILE_W * z;
     const h = TILE_H * z;
-    const size = EGV.DATA.GRID_SIZE;
+    const gw = EGV.DATA.GRID_W || EGV.DATA.GRID_SIZE;
+    const gh = EGV.DATA.GRID_H || EGV.DATA.GRID_SIZE;
+    const vis = getVisibleGridBounds(2);
     const grassTex = EGV.ASSETS.getTerrainImage('grass-tile');
     const riverTex = EGV.ASSETS.getTerrainImage('river-tile');
-    const cullPad = TILE_W * 1.4 * z;
+    const cullPad = TILE_W * 1.5 * z;
 
-    for (let gy = 4; gy < size; gy++) {
-      for (let gx = 0; gx < size; gx++) {
+    for (let gy = Math.max(4, vis.minY); gy <= vis.maxY; gy++) {
+      for (let gx = vis.minX; gx <= vis.maxX; gx++) {
         const pt = gridToScreen(gx, gy);
         if (!isPointVisible(pt.x, pt.y + h * 0.5, cullPad)) continue;
+        const inPlayable = gx >= 0 && gx < gw && gy >= 4 && gy < gh;
+
+        // #1: Endless Full-Screen Textured Meadow & South-East Creek (ZERO empty corner triangles!)
+        if (!inPlayable) {
+          if (gx === EGV.DATA.RIVER_X && gy >= gh) {
+            if (riverTex) {
+              drawClippedDiamondTile(pt.x, pt.y, w + 1.4, h + 1.4, riverTex);
+            } else {
+              drawDiamond(pt.x, pt.y, w + 1.0, h + 1.0, '#6EBABA', null);
+            }
+            drawSoftRiverShimmer(pt.x, pt.y, w, h, z, gy);
+          } else {
+            const outerDist = Math.max(0, -gx, gx - (gw - 1), gy - (gh - 1));
+            if (grassTex) {
+              drawClippedDiamondTile(pt.x, pt.y, w + 1.4, h + 1.4, grassTex);
+              const veil = Math.min(0.18, 0.04 + outerDist * 0.016);
+              drawDiamond(pt.x, pt.y, w + 1.0, h + 1.0, 'rgba(38, 64, 46, ' + veil.toFixed(3) + ')', null);
+            } else {
+              const wildGrass = (gx + gy) % 2 === 0 ? '#84A088' : '#7E9A82';
+              drawDiamond(pt.x, pt.y, w + 1.0, h + 1.0, wildGrass, null);
+            }
+          }
+          continue;
+        }
+
         const unlocked = EGV.STATE.isTileUnlocked(state, gx, gy);
 
         if (EGV.STATE.isRiverTile(gx, gy)) {
-          // Animated sparkling river tile
           if (riverTex) {
             drawClippedDiamondTile(pt.x, pt.y, w + 1, h + 1, riverTex);
           } else {
@@ -1144,33 +1103,14 @@
             const waterFill = wave > 0.5 ? '#79C4C4' : '#6EBABA';
             drawDiamond(pt.x, pt.y, w + 0.8, h + 0.8, waterFill, 'rgba(255,255,255,0.22)', 0.8);
           }
-
-          // Water ripple glint
-          const rx = pt.x + Math.sin(animTime * 1.7 + gy) * 6 * z;
-          const ry = pt.y + h * 0.45 + ((animTime * 12 + gy * 9) % (h * 0.45));
-          ctx.strokeStyle = 'rgba(250, 248, 245, 0.55)';
-          ctx.lineWidth = 1.2 * z;
-          ctx.beginPath();
-          ctx.moveTo(rx - 6 * z, ry);
-          ctx.lineTo(rx + 6 * z, ry - 2 * z);
-          ctx.stroke();
+          drawSoftRiverShimmer(pt.x, pt.y, w, h, z, gy);
         } else if (EGV.STATE.isBridgeTile(gx, gy)) {
-          // 1. Real sparkling river flowing beneath the 3D miniature British stone-and-oak arched footbridge
           if (riverTex) {
             drawClippedDiamondTile(pt.x, pt.y, w + 1, h + 1, riverTex);
           } else {
             drawDiamond(pt.x, pt.y, w + 0.8, h + 0.8, '#6EBABA', null);
           }
-
-          // Water ripple glint passing under the stone arch
-          const rx = pt.x + Math.sin(animTime * 1.7 + gy) * 5 * z;
-          const ry = pt.y + h * 0.56 + ((animTime * 11 + gy * 8) % (h * 0.34));
-          ctx.strokeStyle = 'rgba(250, 248, 245, 0.52)';
-          ctx.lineWidth = 1.15 * z;
-          ctx.beginPath();
-          ctx.moveTo(rx - 5 * z, ry);
-          ctx.lineTo(rx + 5 * z, ry - 1.8 * z);
-          ctx.stroke();
+          drawSoftRiverShimmer(pt.x, pt.y, w, h, z, gy + 0.5);
 
           // 3D bridge sprite itself is drawn in drawRiverBridges() right after cobblestone-path so neither end is ever clipped!
         } else if (unlocked) {
@@ -1198,31 +1138,27 @@
     }
   }
 
-  function drawRiverBridges(z) {
+  function drawSingleRiverBridge(rx, by, z) {
     const w = TILE_W * z;
     const h = TILE_H * z;
     const bridgeImg = EGV.ASSETS.getTerrainImage('stone-bridge');
-    const rx = EGV.DATA.RIVER_X;
-    EGV.DATA.BRIDGE_YS.forEach(function (by) {
-      const pt = gridToScreen(rx, by);
-      if (bridgeImg) {
-        // Soft grounded water shadow beneath the arched bridge span
-        drawDiamond(pt.x + 1.5 * z, pt.y + 3 * z, w * 0.96, h * 0.92, 'rgba(20, 44, 50, 0.32)', null);
-        // Exact arch-base calibration (measured on 280x193 stone-bridge.png: left inner arch foot = 23.6%, right = 54.3% -> span = 30.7% of bw, arch mid = 38.9% X, 69.9% Y)
-        // Locks the stone arch opening 100% onto the exact river banks (rx, by+1) .. (rx+1, by+1) so neither abutment ever steps into the water!
-        const bankL = gridToScreen(rx, by + 1);
-        const bankR = gridToScreen(rx + 1, by + 1);
-        const bankMidX = (bankL.x + bankR.x) * 0.5;
-        const bankMidY = (bankL.y + bankR.y) * 0.5;
-        const bw = (TILE_W * 0.5 * z) / 0.307;
-        const bh = bw * (bridgeImg.naturalHeight / bridgeImg.naturalWidth);
-        ctx.drawImage(bridgeImg, bankMidX - bw * 0.389, bankMidY - bh * 0.699, bw, bh);
-      } else {
-        const deckLift = 5.5 * z;
-        drawDiamond(pt.x + 2 * z, pt.y + 3 * z, w * 0.98, h * 0.94, 'rgba(22, 46, 52, 0.40)', null);
-        drawDiamond(pt.x, pt.y - deckLift, w * 0.98, h * 0.98, '#D2B998', '#A69072', 1.1 * z);
-      }
-    });
+    const pt = gridToScreen(rx, by);
+    if (bridgeImg) {
+      // Soft grounded water shadow beneath the arched bridge span
+      drawDiamond(pt.x + 1.5 * z, pt.y + 3 * z, w * 0.96, h * 0.92, 'rgba(20, 44, 50, 0.32)', null);
+      // Exact arch-base calibration (measured on 512x377 new stone-bridge.png: left inner arch foot = 21.5%, right = 53.0% -> span = 31.5% of bw, arch mid = 37.25% X, 71.5% Y)
+      const bankL = gridToScreen(rx, by + 1);
+      const bankR = gridToScreen(rx + 1, by + 1);
+      const bankMidX = (bankL.x + bankR.x) * 0.5;
+      const bankMidY = (bankL.y + bankR.y) * 0.5;
+      const bw = (TILE_W * 0.52 * z) / 0.315;
+      const bh = bw * (bridgeImg.naturalHeight / bridgeImg.naturalWidth);
+      ctx.drawImage(bridgeImg, bankMidX - bw * 0.3725, bankMidY - bh * 0.715, bw, bh);
+    } else {
+      const deckLift = 5.5 * z;
+      drawDiamond(pt.x + 2 * z, pt.y + 3 * z, w * 0.98, h * 0.94, 'rgba(22, 46, 52, 0.40)', null);
+      drawDiamond(pt.x, pt.y - deckLift, w * 0.98, h * 0.98, '#D2B998', '#A69072', 1.1 * z);
+    }
   }
 
   function drawWoodenFenceSegment(x1, y1, x2, y2, z) {
@@ -1273,12 +1209,13 @@
   }
 
   function collectEstateBoundaryFences(state, elevated) {
-    const size = EGV.DATA.GRID_SIZE;
+    const gw = EGV.DATA.GRID_W || EGV.DATA.GRID_SIZE;
+    const gh = EGV.DATA.GRID_H || EGV.DATA.GRID_SIZE;
     const z = camera.zoom;
     const cullPad = TILE_W * 1.6 * z;
 
-    for (let gy = 4; gy < size; gy++) {
-      for (let gx = 0; gx < size; gx++) {
+    for (let gy = 4; gy < gh; gy++) {
+      for (let gx = 0; gx < gw; gx++) {
         if (!EGV.STATE.isTileUnlocked(state, gx, gy)) continue;
         if (EGV.STATE.isRiverTile(gx, gy) || EGV.STATE.isBridgeTile(gx, gy)) continue;
 
@@ -1298,7 +1235,7 @@
         ];
         for (let e = 0; e < edges.length; e++) {
           const ed = edges[e];
-          if (ed.nx < 0 || ed.nx >= size || ed.ny < 4 || ed.ny >= size) continue;
+          if (ed.nx < 0 || ed.nx >= gw || ed.ny < 4 || ed.ny >= gh) continue;
           if (EGV.STATE.isRiverTile(ed.nx, ed.ny) || EGV.STATE.isBridgeTile(ed.nx, ed.ny)) continue;
           if (!EGV.STATE.isTileUnlocked(state, ed.nx, ed.ny)) {
             elevated.push({
@@ -1330,8 +1267,17 @@
     if (isHovered) {
       ctx.fillStyle = 'rgba(212, 175, 55, 0.24)';
       ctx.beginPath();
-      ctx.arc(pt.x, baseY - 19 * z - lift, 20 * z, 0, Math.PI * 2);
+      ctx.arc(pt.x, baseY - 22 * z - lift, 22 * z, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    const signImg = EGV.ASSETS && EGV.ASSETS.getTerrainImage ? EGV.ASSETS.getTerrainImage('deed-signpost') : null;
+    if (signImg) {
+      const sh = 46 * z;
+      const sw = sh * (signImg.naturalWidth / signImg.naturalHeight);
+      ctx.drawImage(signImg, pt.x - sw * 0.5, baseY + 2.5 * z - sh - lift + bob, sw, sh);
+      ctx.restore();
+      return;
     }
 
     // Weathered oak vertical post
@@ -1429,7 +1375,7 @@
 
         deferredTags.push({
           x: centerPt.x,
-          y: centerPt.y - 34 * z,
+          y: centerPt.y - 44 * z,
           label: zone.name + ' · ' + zone.coins + '幣 + ' + zone.deeds + '契約',
           accent: '#D4AF37',
         });
@@ -1468,19 +1414,15 @@
           const hVal2 = Math.sin(gx * 269.5 + gy * 183.3) * 43758.5453;
           const rnd2 = hVal2 - Math.floor(hVal2);
 
-          let propType = 'pine-tree';
+          let propType = 'oak-tree';
           if (zone.id === 'zone-nw') {
-            // 西北海棠花坡: restrained pink blossom accents framed by British pines & hydrangeas
-            propType = rnd2 < 0.30 ? 'blossom-tree' : (rnd2 < 0.60 ? 'tea-hedge' : 'pine-tree');
+            propType = rnd2 < 0.32 ? 'blossom-tree' : (rnd2 < 0.62 ? 'oak-tree' : (rnd2 < 0.82 ? 'woodland-bush' : 'wildflower-meadow'));
           } else if (zone.id === 'zone-sw') {
-            // 西南霧林草甸: lush British pine forest + hydrangeas
-            propType = rnd2 < 0.72 ? 'pine-tree' : 'tea-hedge';
+            propType = rnd2 < 0.38 ? 'forest-cluster' : (rnd2 < 0.68 ? 'oak-tree' : (rnd2 < 0.86 ? 'woodland-bush' : 'wildflower-meadow'));
           } else if (zone.id === 'zone-ne') {
-            // 溪畔東岸茶田: mostly pine & hydrangea with gentle cherry blossom accents
-            propType = rnd2 < 0.22 ? 'blossom-tree' : (rnd2 < 0.72 ? 'pine-tree' : 'tea-hedge');
+            propType = rnd2 < 0.24 ? 'blossom-tree' : (rnd2 < 0.64 ? 'oak-tree' : (rnd2 < 0.84 ? 'woodland-bush' : 'wildflower-meadow'));
           } else {
-            // South & corner hillsides: lush British conifer & shrub woodland with delicate pink accents
-            propType = rnd2 < 0.62 ? 'pine-tree' : (rnd2 < 0.76 ? 'blossom-tree' : 'tea-hedge');
+            propType = rnd2 < 0.34 ? 'forest-cluster' : (rnd2 < 0.64 ? 'oak-tree' : (rnd2 < 0.84 ? 'woodland-bush' : 'wildflower-meadow'));
           }
 
           elevated.push({
@@ -1505,11 +1447,35 @@
     const bx = anchor.x;
     const by = anchor.y - 54 * z + bob;
 
-    // Ground drop shadow
-    ctx.fillStyle = 'rgba(47, 58, 61, 0.16)';
+    // Ground drop shadow (shrinks subtly as balloon bobs higher)
+    const shadowScale = 1 - Math.sin(animTime * 2.1) * 0.08;
+    ctx.fillStyle = 'rgba(34, 46, 38, 0.17)';
     ctx.beginPath();
-    ctx.ellipse(anchor.x, anchor.y + 12 * z, 22 * z, 10 * z, 0, 0, Math.PI * 2);
+    ctx.ellipse(anchor.x, anchor.y + 12 * z, 24 * shadowScale * z, 11 * shadowScale * z, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    const balloonImg = EGV.ASSETS.getBuildingImage('vip-balloon');
+    if (balloonImg) {
+      const bh = 118 * z;
+      const bw = bh * (balloonImg.naturalWidth / balloonImg.naturalHeight);
+      const sway = Math.sin(animTime * 1.15) * 0.032;
+      ctx.save();
+      ctx.translate(bx, by + 12 * z);
+      ctx.rotate(sway);
+      ctx.drawImage(balloonImg, -bw * 0.5, -bh * 0.62, bw, bh);
+      ctx.restore();
+
+      const rem = Math.max(0, Math.ceil(state.vip.timeLeft));
+      deferredTags.push({
+        x: bx,
+        y: by - bh * 0.56,
+        label: '皇家 VIP 熱氣球 · ' + rem + 's',
+        accent: '#D4AF37',
+        iconKind: 'vip',
+      });
+      hitRegions.vipBalloon = { x: bx, y: by - 4 * z, r: Math.max(38, 46 * z) };
+      return;
+    }
 
     // Ropes & wicker basket
     ctx.strokeStyle = '#8C6E52';
@@ -1553,6 +1519,7 @@
       y: by - 36 * z,
       label: '皇家 VIP 熱氣球 · ' + rem + 's',
       accent: '#D4AF37',
+      iconKind: 'vip',
     });
     hitRegions.vipBalloon = { x: bx, y: by, r: Math.max(36, 40 * z) };
   }
@@ -1567,34 +1534,135 @@
       const p = list[i];
       const base = gridToScreen(p.gx, p.gy);
       const alpha = Math.max(0, 1 - p.age / p.life);
+      const px = base.x + p.ox * z;
+      const py = base.y + p.oy * z;
+      const sz = p.size * z;
       ctx.globalAlpha = alpha;
       ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(base.x + p.ox * z, base.y + p.oy * z, p.size * z, 0, Math.PI * 2);
-      ctx.fill();
+
+      if (p.shape === 'heart') {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.beginPath();
+        ctx.moveTo(0, sz * 0.35);
+        ctx.bezierCurveTo(-sz * 0.95, -sz * 0.35, -sz * 0.55, -sz * 1.15, 0, -sz * 0.45);
+        ctx.bezierCurveTo(sz * 0.55, -sz * 1.15, sz * 0.95, -sz * 0.35, 0, sz * 0.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 252, 248, 0.55)';
+        ctx.beginPath();
+        ctx.arc(-sz * 0.28, -sz * 0.38, sz * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (p.shape === 'star4') {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(p.age * 2.4 + (p.swayPhase || 0));
+        ctx.beginPath();
+        const inner = sz * 0.28;
+        for (let k = 0; k < 8; k++) {
+          const r = k % 2 === 0 ? sz : inner;
+          const a = (Math.PI * k) / 4;
+          if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (p.shape === 'dust') {
+        const g = ctx.createRadialGradient(px, py, 0, px, py, sz);
+        g.addColorStop(0, 'rgba(' + p.color + ', ' + (0.34 * alpha).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(' + p.color + ', 0)');
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, sz, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(px, py, sz, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
 
-  function drawFloatingTag(x, y, label, accentColor) {
+  function drawFloatingTag(x, y, label, accentColor, iconKind, hasAlert) {
     ctx.save();
-    ctx.font = '600 ' + Math.max(9.5, Math.round(10.5 * Math.min(camera.zoom, 1.1))) + 'px "PingFang TC", "Noto Sans TC", sans-serif';
-    const padX = 8.5;
+    ctx.font = '700 ' + Math.max(9.5, Math.round(10.5 * Math.min(camera.zoom, 1.1))) + 'px "PingFang TC", "Noto Sans TC", sans-serif';
+    const hasIcon = iconKind === 'train' || iconKind === 'truck' || iconKind === 'vip';
+    const padX = hasIcon ? 10 : 9;
+    const iconW = hasIcon ? 14 : 0;
     const textW = ctx.measureText(label).width;
-    const boxW = textW + padX * 2;
-    const boxH = 20;
+    const boxW = textW + padX * 2 + iconW;
+    const boxH = hasIcon ? 23 : 20;
+    const rx = x - boxW * 0.5;
+    const ry = y - boxH * 0.5;
 
-    ctx.fillStyle = 'rgba(250, 248, 245, 0.86)';
-    ctx.strokeStyle = accentColor || '#66CCCC';
-    ctx.lineWidth = 1.15;
-    roundRect(x - boxW * 0.5, y - boxH * 0.5, boxW, boxH, 10);
+    if (hasIcon) {
+      const signImg = EGV.ASSETS && EGV.ASSETS.getUiIconImage ? EGV.ASSETS.getUiIconImage('sign-ribbon') : null;
+      if (signImg) {
+        const sw = Math.max(textW + 58, 108);
+        const sh = Math.max(boxH + 10, 32);
+        ctx.drawImage(signImg, x - sw * 0.5, y - sh * 0.5, sw, sh);
+        ctx.fillStyle = '#3B2B18';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, x, y + 0.5);
+        ctx.restore();
+        return;
+      }
+    }
+
+    // #2: Royal Cream Parchment double-gold-bordered nameplate matching the estate theme
+    ctx.shadowColor = 'rgba(54, 42, 22, 0.22)';
+    ctx.shadowBlur = 5;
+    ctx.shadowOffsetY = 2;
+
+    const grad = ctx.createLinearGradient(x, ry, x, ry + boxH);
+    grad.addColorStop(0, '#FFFDF7');
+    grad.addColorStop(1, '#F3E8D2');
+
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = hasIcon ? '#D4AF37' : (accentColor || '#D4AF37');
+    ctx.lineWidth = 1.4;
+    roundRect(rx, ry, boxW, boxH, boxH * 0.5);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#2F3A3D';
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.38)';
+    ctx.lineWidth = 0.8;
+    roundRect(rx + 2, ry + 2, boxW - 4, boxH - 4, (boxH - 4) * 0.5);
+    ctx.stroke();
+
+    if (hasIcon) {
+      const ix = rx + 12.5;
+      ctx.fillStyle = accentColor || '#45A9A9';
+      if (iconKind === 'train') {
+        roundRect(ix - 5, y - 3.5, 9.5, 6.2, 1.8);
+        ctx.fill();
+        ctx.fillStyle = '#D4AF37';
+        ctx.fillRect(ix + 1.5, y - 6, 2.2, 3);
+      } else {
+        roundRect(ix - 5.5, y - 3.2, 7.2, 5.6, 1.4);
+        ctx.fill();
+        roundRect(ix + 1.5, y - 1.6, 3.8, 4.0, 1.2);
+        ctx.fill();
+      }
+      if (hasAlert) {
+        const pulse = 0.6 + 0.4 * Math.sin(animTime * 4.2);
+        ctx.fillStyle = 'rgba(212, 175, 55, ' + pulse.toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.arc(rx + boxW - 4, ry + 3, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.fillStyle = '#3B3022';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, x, y + 0.5);
+    ctx.fillText(label, x + iconW * 0.45, y + 0.5);
     ctx.restore();
   }
 
@@ -1641,11 +1709,7 @@
     const ripe = ratio >= 1;
     const sway = Math.sin(animTime * 2.8 + b.gx * 1.3 + b.gy) * (ripe ? 2.2 : 0.9) * z;
 
-    // Golden breathing harvest halo when ripe
-    if (ripe) {
-      const pulse = 0.16 + (Math.sin(animTime * 4.2 + b.gx) * 0.5 + 0.5) * 0.18;
-      drawDiamond(pt.x, pt.y + 1 * z, w * 0.94, h * 0.94, 'rgba(212, 175, 55, ' + pulse.toFixed(2) + ')', '#D4AF37', 1.8 * z);
-    }
+    // #9: Removed harsh yellow diamond border! Ripe crops now float a delicate 3D crop icon medallion above the plant.
 
     // Use 3D crop PNG sprite if registered in manifest (scales smoothly from sprout to ripe with grounded shadow!)
     const cropImg = EGV.ASSETS.getCropImage(b.cropId);
@@ -1714,6 +1778,29 @@
       });
     }
 
+    // #9: Floating delicate 3D crop harvest badge above ripe plants (zero harsh yellow boxes!)
+    if (ripe && cropImg) {
+      const bob = Math.sin(animTime * 3.4 + b.gx * 1.1 + b.gy * 0.7) * 2.2 * z;
+      const bx = pt.x;
+      const by = pt.y - 10 * z + bob;
+      const r = 10.2 * z;
+      ctx.save();
+      ctx.shadowColor = 'rgba(72, 54, 24, 0.22)';
+      ctx.shadowBlur = 4 * z;
+      ctx.shadowOffsetY = 1.5 * z;
+      ctx.fillStyle = 'rgba(255, 253, 247, 0.92)';
+      ctx.strokeStyle = '#D4AF37';
+      ctx.lineWidth = Math.max(1.0, 1.3 * z);
+      ctx.beginPath();
+      ctx.arc(bx, by, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowColor = 'transparent';
+      const iconDim = r * 1.52;
+      ctx.drawImage(cropImg, bx - iconDim * 0.5, by - iconDim * 0.5, iconDim, iconDim);
+      ctx.restore();
+    }
+
     // Subtle growth progress bar while growing
     if (!ripe) {
       const barW = 28 * z;
@@ -1729,12 +1816,118 @@
     }
   }
 
-  function drawCobblestone(pt, z) {
+  // 16-state pre-baked offscreen cache for Terrain Splatting high-frequency grass-blade alpha masks
+  // Uses pure procedural ImageData + destination-out compositing (100% CORS-safe on file:// and GitHub Pages, zero per-frame cost!)
+  const cobSplatCache = {};
+  let cobSplatTexRef = null;
+
+  function getCobblestoneMaskedTile(cobTex, mask4Bit) {
+    if (cobSplatTexRef !== cobTex) {
+      for (const k in cobSplatCache) delete cobSplatCache[k];
+      cobSplatTexRef = cobTex;
+    }
+    if (cobSplatCache[mask4Bit]) return cobSplatCache[mask4Bit];
+    if (typeof document === 'undefined') return cobTex;
+
+    const S = 256;
+    const tileCan = document.createElement('canvas');
+    tileCan.width = S;
+    tileCan.height = S;
+    const tctx = tileCan.getContext('2d');
+    tctx.drawImage(cobTex, 0, 0, S, S);
+
+    // Build untainted procedural alpha-erosion mask (low-freq organic creep + high-freq 1–3px tilted grass-blade tips)
+    const maskCan = document.createElement('canvas');
+    maskCan.width = S;
+    maskCan.height = S;
+    const mctx = maskCan.getContext('2d');
+    const imgData = mctx.createImageData(S, S);
+    const data = imgData.data;
+
+    const expNE = (mask4Bit & 1) === 0;
+    const expSE = (mask4Bit & 2) === 0;
+    const expSW = (mask4Bit & 4) === 0;
+    const expNW = (mask4Bit & 8) === 0;
+
+    function edgeKeep(d, along, seed) {
+      if (d >= 0.19) return 1;
+      // Low-frequency organic meadow creep (varies depth smoothly along the edge)
+      const low = 0.042 + 0.036 * (0.5 + 0.5 * Math.sin(along * 11.3 + seed)) +
+                  0.018 * (0.5 + 0.5 * Math.sin(along * 23.7 + seed * 2.1));
+      // High-frequency fine 1–3px slightly tilted grass-blade tips invading the stone edge
+      const bc = along * 76.0 + d * 22.0;
+      const b1 = Math.pow(0.5 + 0.5 * Math.sin(bc + seed * 4.7), 1.8);
+      const b2 = Math.pow(0.5 + 0.5 * Math.sin(bc * 2.17 + seed * 8.3), 2.2);
+      const b3 = Math.pow(0.5 + 0.5 * Math.sin(bc * 3.71 + seed * 1.9), 2.0);
+      const blades = (b1 * 0.48 + b2 * 0.34 + b3 * 0.18) * 0.072;
+      const limit = low + blades;
+      if (d <= limit - 0.022) return 0;
+      if (d >= limit + 0.014) return 1;
+      const t = (d - (limit - 0.022)) / 0.036;
+      return t * t * (3 - 2 * t); // Smoothstep anti-aliased tip
+    }
+
+    for (let y = 0; y < S; y++) {
+      const v = (y + 0.5) / S;
+      const dv = (v - 0.5) / 0.463;
+      for (let x = 0; x < S; x++) {
+        const u = (x + 0.5) / S;
+        const du = (u - 0.5) / 0.481;
+        let keep = 1;
+        if (expNE) {
+          const d = (1 - du + dv) * 0.5;
+          if (d < 0.19) keep *= edgeKeep(d, (du + dv + 1) * 0.5, 1.3);
+        }
+        if (expSE && keep > 0.01) {
+          const d = (1 - du - dv) * 0.5;
+          if (d < 0.19) keep *= edgeKeep(d, (du - dv + 1) * 0.5, 2.9);
+        }
+        if (expSW && keep > 0.01) {
+          const d = (1 + du - dv) * 0.5;
+          if (d < 0.19) keep *= edgeKeep(d, (-du - dv + 1) * 0.5, 4.7);
+        }
+        if (expNW && keep > 0.01) {
+          const d = (1 + du + dv) * 0.5;
+          if (d < 0.19) keep *= edgeKeep(d, (-du + dv + 1) * 0.5, 6.1);
+        }
+        if (keep < 0.999) {
+          const idx = (y * S + x) * 4;
+          data[idx + 3] = Math.round((1 - keep) * 255);
+        }
+      }
+    }
+    mctx.putImageData(imgData, 0, 0);
+
+    tctx.save();
+    tctx.globalCompositeOperation = 'destination-out';
+    tctx.drawImage(maskCan, 0, 0);
+    tctx.restore();
+
+    cobSplatCache[mask4Bit] = tileCan;
+    return tileCan;
+  }
+
+  function drawCobblestone(pt, z, gx, gy, cobSet) {
     const w = TILE_W * z;
     const h = TILE_H * z;
     const cobTex = EGV.ASSETS.getTerrainImage('cobblestone-tile');
     if (cobTex) {
-      drawClippedDiamondTile(pt.x, pt.y, w + 0.8, h + 0.8, cobTex);
+      if (!cobSet) {
+        drawClippedDiamondTile(pt.x, pt.y, w + 0.8, h + 0.8, cobTex);
+        return;
+      }
+      const mask =
+        (cobSet[gx + ',' + (gy - 1)] ? 1 : 0) |
+        (cobSet[(gx + 1) + ',' + gy] ? 2 : 0) |
+        (cobSet[gx + ',' + (gy + 1)] ? 4 : 0) |
+        (cobSet[(gx - 1) + ',' + gy] ? 8 : 0);
+
+      if (mask === 15) {
+        drawClippedDiamondTile(pt.x, pt.y, w + 0.8, h + 0.8, cobTex);
+      } else {
+        const maskedTile = getCobblestoneMaskedTile(cobTex, mask);
+        drawClippedDiamondTile(pt.x, pt.y, w + 0.8, h + 0.8, maskedTile);
+      }
       return;
     }
     drawDiamond(pt.x, pt.y + 0.5 * z, w * 0.96, h * 0.96, '#DED8CD', '#C7BFB1', 1 * z);
@@ -1753,9 +1946,74 @@
   function drawDecorSmall(b, pt, z) {
     const h = TILE_H * z;
     if (b.typeId === 'tea-hedge') {
+      const hedgeImg = EGV.ASSETS.getNatureImage('tea-hedge') || EGV.ASSETS.getBuildingImage('tea-hedge');
+      if (hedgeImg) {
+        // Subtle 1x1 diamond contact shadow beneath the limestone kerb
+        drawDiamond(pt.x + 1.4 * z, pt.y + 1.8 * z, TILE_W * 0.96 * z, TILE_H * 0.96 * z, 'rgba(26, 38, 28, 0.22)', null);
+        const tw = TILE_W * 0.98 * z;
+        // Compress Y by 0.87 so ±30° isometric kerb edges align exactly with 2:1 grid ±26.57°
+        const th = tw * (hedgeImg.naturalHeight / hedgeImg.naturalWidth) * 0.87;
+        ctx.drawImage(hedgeImg, pt.x - tw * 0.5, pt.y + h * 0.99 - th, tw, th);
+        return;
+      }
+      drawIsoBox(pt.x, pt.y + h * 0.88, 34 * z, 17 * z, 11 * z, '#88AA8E', '#6E9175', '#58785F');
+      return;
+    }
+    if (b.typeId === 'oak-tree') {
+      const oakImg = EGV.ASSETS.getNatureImage('oak-tree');
+      if (oakImg) {
+        ctx.fillStyle = 'rgba(26, 40, 30, 0.16)';
+        ctx.beginPath();
+        ctx.ellipse(pt.x + 3 * z, pt.y + h * 0.66, 26 * z, 11.5 * z, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(22, 34, 26, 0.26)';
+        ctx.beginPath();
+        ctx.ellipse(pt.x, pt.y + h * 0.64, 15 * z, 6.8 * z, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const tw = TILE_W * 1.18 * z;
+        const th = tw * (oakImg.naturalHeight / oakImg.naturalWidth);
+        ctx.drawImage(oakImg, pt.x - tw * 0.5, pt.y + h * 0.74 - th, tw, th);
+        return;
+      }
+    }
+    if (b.typeId === 'forest-cluster' || b.typeId === 'forest-cluster-pine') {
+      const clImg = EGV.ASSETS.getNatureImage(b.typeId);
+      if (clImg) {
+        ctx.fillStyle = 'rgba(24, 38, 28, 0.18)';
+        ctx.beginPath();
+        ctx.ellipse(pt.x + 3 * z, pt.y + h * 0.68, 36 * z, 15 * z, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const tw = TILE_W * 1.56 * z;
+        const th = tw * (clImg.naturalHeight / clImg.naturalWidth);
+        ctx.drawImage(clImg, pt.x - tw * 0.5, pt.y + h * 0.80 - th, tw, th);
+        return;
+      }
+    }
+    if (b.typeId === 'woodland-bush') {
+      const wbImg = EGV.ASSETS.getNatureImage('woodland-bush');
+      if (wbImg) {
+        ctx.fillStyle = 'rgba(26, 40, 30, 0.16)';
+        ctx.beginPath();
+        ctx.ellipse(pt.x + 2 * z, pt.y + h * 0.65, 20 * z, 9 * z, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const tw = TILE_W * 0.80 * z;
+        const th = tw * (wbImg.naturalHeight / wbImg.naturalWidth);
+        ctx.drawImage(wbImg, pt.x - tw * 0.5, pt.y + h * 0.74 - th, tw, th);
+        return;
+      }
+    }
+    if (b.typeId === 'wildflower-meadow') {
+      const wfImg = EGV.ASSETS.getNatureImage('wildflower-meadow');
+      if (wfImg) {
+        const tw = TILE_W * 0.68 * z;
+        const th = tw * (wfImg.naturalHeight / wfImg.naturalWidth);
+        ctx.drawImage(wfImg, pt.x - tw * 0.5, pt.y + h * 0.74 - th, tw, th);
+        return;
+      }
+    }
+    if (b.typeId === 'hydrangea-bush') {
       const bushImg = EGV.ASSETS.getNatureImage('hydrangea-bush');
       if (bushImg) {
-        // Two-layer soft grounded shadow + subtle isometric perspective compression for low-profile garden shrub
         ctx.fillStyle = 'rgba(28, 42, 32, 0.13)';
         ctx.beginPath();
         ctx.ellipse(pt.x + 2.5 * z, pt.y + h * 0.65, 22 * z, 10 * z, 0, 0, Math.PI * 2);
@@ -1814,7 +2072,40 @@
     }
   }
 
-  function drawBuilding2x2(b, z, isSelected) {
+  function drawIdleWorkshopBadge(x, y, z) {
+    const craftImg = EGV.ASSETS && EGV.ASSETS.getUiIconImage ? EGV.ASSETS.getUiIconImage('bubble-craft') : null;
+    if (craftImg) {
+      const dim = 32 * z;
+      ctx.drawImage(craftImg, x - dim * 0.5, y - dim * 0.5, dim, dim);
+      return;
+    }
+    const r = 11.5 * z;
+    ctx.save();
+    ctx.shadowColor = 'rgba(46, 56, 48, 0.20)';
+    ctx.shadowBlur = 4 * z;
+    ctx.shadowOffsetY = 1.5 * z;
+    ctx.fillStyle = 'rgba(255, 253, 247, 0.92)';
+    ctx.strokeStyle = '#66CCCC';
+    ctx.lineWidth = Math.max(1.1, 1.35 * z);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowColor = 'transparent';
+    // Crisp aqua-gold "+" craft-ready icon inside badge
+    ctx.strokeStyle = '#3F9A9A';
+    ctx.lineWidth = Math.max(1.6, 2.0 * z);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - 4.2 * z, y);
+    ctx.lineTo(x + 4.2 * z, y);
+    ctx.moveTo(x, y - 4.2 * z);
+    ctx.lineTo(x, y + 4.2 * z);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBuilding2x2(b, z, isSelected, isXray, state) {
     const def = EGV.DATA.BUILDINGS[b.typeId];
     // Anchor center of 2x2 diamond
     const topPt = gridToScreen(b.gx, b.gy);
@@ -1823,6 +2114,11 @@
     const baseY = botPt.y;
     const bw = TILE_W * 1.72 * z;
     const bh = TILE_H * 1.72 * z;
+
+    if (isXray) {
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+    }
 
     // Selection highlight on ground
     if (isSelected) {
@@ -1869,16 +2165,18 @@
       const frameH = customImg.naturalHeight;
       const frameIdx = frames > 1 ? Math.floor(animTime * (buildingMeta.fps || 10)) % frames : 0;
 
-      const maxW = TILE_W * 2.18 * z;
-      const maxH = TILE_W * 2.45 * z;
+      const spScale = buildingMeta.spriteScale || 1;
+      const isoScaleY = buildingMeta.scaleY || 1;
+      const maxW = TILE_W * 2.18 * spScale * z;
+      const maxH = TILE_W * 2.45 * spScale * z;
       const scale = Math.min(maxW / frameW, maxH / frameH);
       const targetW = frameW * scale;
-      const targetH = frameH * scale;
+      const targetH = frameH * scale * isoScaleY;
       const imgX = cx - targetW * 0.5;
-      const imgY = baseY - targetH + 4 * z;
+      const imgY = baseY - targetH + (4 + (buildingMeta.baseOffsetY || 0)) * z;
       ctx.drawImage(customImg, frameIdx * frameW, 0, frameW, frameH, imgX, imgY, targetW, targetH);
 
-      // Phase 3A: Composable animated sub-parts (e.g. rotating watermill wheel / windmill sails)
+      // Phase 3A: Composable animated sub-parts (with true 3D extruded thickness, wall cast shadow & front hub cap!)
       if (buildingMeta.parts && buildingMeta.parts.length) {
         const isBusy = b.queue && b.queue.length > 0;
         for (let pi = 0; pi < buildingMeta.parts.length; pi++) {
@@ -1888,19 +2186,62 @@
           const py = imgY + targetH * (part.anchorY || 0.5);
           const pw = targetW * (part.scale || 0.35);
           const ph = pw * (part.img.naturalHeight / part.img.naturalWidth);
-          ctx.save();
-          ctx.translate(px, py);
-          if (part.isoSkew) {
-            ctx.transform(1, part.isoSkew, 0, 1, 0, 0);
+          const spd = (part.speed || 1.0) * (isBusy ? 1.85 : 0.72);
+          const rotAng = part.anim === 'rotate' ? animTime * spd : 0;
+          const bobY = part.anim === 'bob' ? Math.sin(animTime * (part.speed || 2.4)) * 3 * z : 0;
+
+          const drawSlice = function (imgSrc, dx, dy, alpha) {
+            ctx.save();
+            if (alpha !== undefined && alpha < 1) ctx.globalAlpha = alpha;
+            ctx.translate(px + dx, py + dy + bobY);
+            if (part.isoSkew || part.isoScaleX) {
+              ctx.transform(part.isoScaleX || 1, part.isoSkew || 0, 0, 1, 0, 0);
+            }
+            if (rotAng) ctx.rotate(rotAng);
+            ctx.drawImage(imgSrc, -pw * 0.5, -ph * 0.5, pw, ph);
+            ctx.restore();
+          };
+
+          if (part.extrudeDepth && part.extrudeDepth > 1) {
+            const steps = part.extrudeDepth;
+            const stX = (part.extrudeStepX !== undefined ? part.extrudeStepX : 1.5) * z;
+            const stY = (part.extrudeStepY !== undefined ? part.extrudeStepY : 0.75) * z;
+            // 1. Soft wall cast shadow hugging the right stone wall behind the inner wheel face
+            if (part.shadowCanvas) {
+              drawSlice(part.shadowCanvas, (part.wallShadowX || -2.6) * z, (part.wallShadowY || -1.1) * z, 0.22);
+            }
+            // 2. Back-to-front 3D extruded wooden rim & paddle thickness stack
+            const dImg = part.depthCanvas || part.img;
+            for (let si = 0; si < steps; si++) {
+              drawSlice(dImg, si * stX, si * stY, 1);
+            }
+            // 3. Crisp sunlit outer wheel face
+            const frontX = steps * stX;
+            const frontY = steps * stY;
+            drawSlice(part.img, frontX, frontY, 1);
+
+            // 4. Protruding 3D wooden & brass axle hub cap locking wheel onto shaft
+            if (part.hubCap) {
+              const hx = px + frontX + 1.2 * z;
+              const hy = py + frontY + 0.6 * z + bobY;
+              ctx.save();
+              ctx.fillStyle = '#4A311D';
+              ctx.beginPath();
+              ctx.ellipse(hx + 1.4 * z, hy + 0.8 * z, 4.4 * z, 5.2 * z, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#9C734B';
+              ctx.beginPath();
+              ctx.ellipse(hx, hy, 4.0 * z, 4.8 * z, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#D4AF37';
+              ctx.beginPath();
+              ctx.ellipse(hx - 0.5 * z, hy - 0.3 * z, 2.0 * z, 2.4 * z, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          } else {
+            drawSlice(part.img, 0, 0, 1);
           }
-          if (part.anim === 'rotate') {
-            const spd = (part.speed || 1.2) * (isBusy ? 1.8 : 0.75);
-            ctx.rotate(animTime * spd);
-          } else if (part.anim === 'bob') {
-            ctx.translate(0, Math.sin(animTime * (part.speed || 2.4)) * 3 * z);
-          }
-          ctx.drawImage(part.img, -pw * 0.5, -ph * 0.5, pw, ph);
-          ctx.restore();
         }
       }
 
@@ -1910,7 +2251,14 @@
         const oW = os.img.naturalWidth / os.frames;
         const oH = os.img.naturalHeight;
         const oIdx = Math.floor(animTime * os.fps) % os.frames;
-        ctx.drawImage(os.img, oIdx * oW, 0, oW, oH, imgX, imgY, targetW, targetH);
+        const ow = targetW * (os.scaleW || 1);
+        const oh = targetH * (os.scaleH || 1);
+        const ox = imgX + targetW * (os.offsetX || 0);
+        const oy = imgY + targetH * (os.offsetY || 0);
+        ctx.save();
+        if (os.alpha !== undefined && os.alpha < 1) ctx.globalAlpha = os.alpha;
+        ctx.drawImage(os.img, oIdx * oW, 0, oW, oH, ox, oy, ow, oh);
+        ctx.restore();
       }
 
       drawBuildingSpriteAnimations(b, imgX, imgY, targetW, targetH, z);
@@ -1939,10 +2287,17 @@
       if (b.readyItems && b.readyItems.length > 0) {
         const bob = Math.sin(animTime * 3.5 + b.gx) * 3.5 * z;
         const bx = cx;
-        const by = baseY - 76 * z + bob;
+        const by = baseY - 94 * z + bob;
         drawReadyBubble(bx, by, b.readyItems[0], b.readyItems.length, z);
         hitRegions.bubbles.push({ uid: b.uid, x: bx, y: by, r: Math.max(26, 26 * z) });
+      } else if ((!b.queue || b.queue.length === 0) && state && EGV.STATE.canWorkshopCraftAny && EGV.STATE.canWorkshopCraftAny(state, b)) {
+        // #3 & #16: Floating 3D teapot craft-ready badge clearly ABOVE the workshop roof peak!
+        const bob = Math.sin(animTime * 2.6 + b.gx) * 2.2 * z;
+        drawIdleWorkshopBadge(cx, baseY - 104 * z + bob, z);
       }
+    }
+    if (isXray) {
+      ctx.restore();
     }
   }
 
@@ -1955,126 +2310,291 @@
     const busy = b.queue && b.queue.length > 0;
 
     if (b.typeId === 'watermill') {
-      // Original pristine 3D wooden waterwheel in watermill.png is kept intact (ZERO 2D double-wheel overlap!).
-      // Add organic animated white-aqua water splashes, dripping bucket droplets & flowing brook ripples at wheel base!
+      // #13: Organic feathered radial-gradient foam & mist + delicate curved spray filaments (ZERO solid geometric circles!)
       const splashX = imgX + tw * 0.78;
-      const splashY = imgY + th * 0.90;
-      const rate = busy ? 1.85 : 1.15;
+      const splashY = imgY + th * 0.89;
+      const rate = busy ? 1.65 : 1.15;
 
-      // Concentric expanding brook ripples radiating under the 3D waterwheel
-      for (let r = 0; r < 2; r++) {
-        const rp = (animTime * rate * 0.65 + r * 0.5) % 1;
-        ctx.strokeStyle = 'rgba(238, 252, 252, ' + (0.62 * (1 - rp)).toFixed(2) + ')';
-        ctx.lineWidth = Math.max(1.1, 1.6 * z);
+      ctx.save();
+      // Multi-layered soft foaming mist hugging the submerged lower paddles
+      for (let m = 0; m < 3; m++) {
+        const mp = (animTime * rate * 0.55 + m * 0.33) % 1;
+        const fade = Math.sin(mp * Math.PI);
+        const mx = splashX + (m - 1) * 5.5 * z - mp * 4.5 * z;
+        const my = splashY + (m - 1) * 2.2 * z + mp * 3.0 * z;
+        const mr = ((busy ? 13 : 10.5) + mp * 7.5) * z;
+        const mGrad = ctx.createRadialGradient(mx, my, 0, mx, my, mr);
+        mGrad.addColorStop(0, 'rgba(246, 254, 255, ' + ((busy ? 0.42 : 0.34) * fade).toFixed(3) + ')');
+        mGrad.addColorStop(0.5, 'rgba(222, 246, 250, ' + ((busy ? 0.22 : 0.16) * fade).toFixed(3) + ')');
+        mGrad.addColorStop(1, 'rgba(222, 246, 250, 0)');
+        ctx.fillStyle = mGrad;
         ctx.beginPath();
-        ctx.ellipse(splashX + 6 * z, splashY + 3 * z, (8 + rp * 18) * z, (3.5 + rp * 7.5) * z, -0.35, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // Lively arcing white foam splash droplets at the brook contact point
-      for (let s = 0; s < 7; s++) {
-        const p = (animTime * rate + s / 7) % 1;
-        const arcX = splashX + (s - 3) * 3.8 * z + p * 12 * z;
-        const arcY = splashY - Math.sin(p * Math.PI) * (7 + (s % 3) * 3.5) * z + p * 4 * z;
-        ctx.fillStyle = 'rgba(246, 254, 254, ' + (0.88 * (1 - p)).toFixed(2) + ')';
-        ctx.beginPath();
-        ctx.arc(arcX, arcY, (2.4 - p * 1.3) * z, 0, Math.PI * 2);
+        ctx.ellipse(mx, my, mr, mr * 0.42, -0.45, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Delicate glistening water droplets dripping off the 3D wooden wheel buckets
-      for (let d = 0; d < 3; d++) {
-        const dp = (animTime * (rate * 1.1) + d * 0.33) % 1;
-        const dx = imgX + tw * (0.72 + d * 0.08);
-        const dy = imgY + th * 0.74 + dp * 18 * z;
-        ctx.fillStyle = 'rgba(218, 248, 248, ' + (0.75 * (1 - dp)).toFixed(2) + ')';
-        ctx.beginPath();
-        ctx.ellipse(dx, dy, 1.3 * z, 2.6 * z, 0, 0, Math.PI * 2);
-        ctx.fill();
+      // Delicate translucent rising spray filaments flung off the turning wooden paddles
+      ctx.lineCap = 'round';
+      for (let s = 0; s < 4; s++) {
+        const sp = (animTime * rate * 0.95 + s * 0.25) % 1;
+        const sa = Math.sin(sp * Math.PI) * (busy ? 0.48 : 0.36);
+        if (sa > 0.03) {
+          const sx0 = splashX + (s - 1.5) * 4.2 * z;
+          const sy0 = splashY - 1.5 * z;
+          const sx1 = sx0 + (s < 2 ? -1 : 1) * (3.5 + sp * 6.5) * z;
+          const sy1 = sy0 - Math.sin(sp * Math.PI) * (7.5 + s * 1.4) * z;
+          const sGrad = ctx.createLinearGradient(sx0, sy0, sx1, sy1);
+          sGrad.addColorStop(0, 'rgba(244, 253, 255, 0)');
+          sGrad.addColorStop(0.55, 'rgba(248, 254, 255, ' + sa.toFixed(3) + ')');
+          sGrad.addColorStop(1, 'rgba(244, 253, 255, 0)');
+          ctx.strokeStyle = sGrad;
+          ctx.lineWidth = (1.0 + (1 - sp) * 0.5) * z;
+          ctx.beginPath();
+          ctx.moveTo(sx0, sy0);
+          ctx.quadraticCurveTo((sx0 + sx1) * 0.5, sy1 - 2.2 * z, sx1, sy1);
+          ctx.stroke();
+        }
       }
+      ctx.restore();
 
-      // Pixel-verified watermill stone chimney (x = 66%, y = 14%)
-      drawChimneySmoke(imgX + tw * 0.66, imgY + th * 0.14, busy ? 3 : 2, z, '250, 248, 245');
+      // Pixel-verified watermill-body.png stone chimney (x = 43.5%, y = 3.0%)
+      drawChimneySmoke(imgX + tw * 0.435, imgY + th * 0.030, busy ? 4 : 3, z, '250, 248, 245');
     } else if (b.typeId === 'tea-workshop') {
-      // Pixel-verified tea-workshop brick chimney (x = 76%, y = 16%)
-      drawChimneySmoke(imgX + tw * 0.76, imgY + th * 0.16, busy ? 4 : 2, z, '246, 252, 250');
-      const glow = 0.35 + (Math.sin(animTime * 3.2 + b.gx) * 0.5 + 0.5) * 0.5;
-      ctx.fillStyle = 'rgba(255, 244, 196, ' + glow.toFixed(2) + ')';
-      ctx.beginPath();
-      ctx.arc(imgX + tw * 0.49, imgY + th * 0.12, 3.5 * z, 0, Math.PI * 2);
-      ctx.fill();
+      // Pixel-verified tea-workshop.png brick chimney (x = 54.5%, y = 3.0%)
+      drawChimneySmoke(imgX + tw * 0.545, imgY + th * 0.030, busy ? 4 : 2, z, '246, 252, 250');
     } else if (b.typeId === 'corner-bakery') {
-      // Pixel-verified corner-bakery twin brick chimney (x = 67%, y = 4%)
-      drawChimneySmoke(imgX + tw * 0.67, imgY + th * 0.04, busy ? 4 : 2, z, '255, 246, 234');
+      // Calibrated new corner-bakery.png brick chimney (x = 41%, y = 10%)
+      drawChimneySmoke(imgX + tw * 0.41, imgY + th * 0.10, busy ? 4 : 2, z, '255, 246, 234');
     } else if (b.typeId === 'red-brick-cottage') {
-      // Pixel-verified red-brick-cottage TOP-LEFT twin brick chimney (x = 25%, y = 14%)!
-      drawChimneySmoke(imgX + tw * 0.25, imgY + th * 0.14, 2, z, '250, 248, 245');
+      // Pixel-verified red-brick-cottage.png brick chimney (x = 57.0%, y = 3.5%)
+      drawChimneySmoke(imgX + tw * 0.570, imgY + th * 0.035, 2, z, '250, 248, 245');
     } else if (b.typeId === 'lakeside-villa') {
-      // Pixel-verified lakeside-villa left cream chimney (x = 30%, y = 15%)
-      drawChimneySmoke(imgX + tw * 0.30, imgY + th * 0.15, 2, z, '250, 248, 245');
+      // Pixel-verified lakeside-villa.png cream chimney (x = 56.5%, y = 3.5%)
+      drawChimneySmoke(imgX + tw * 0.565, imgY + th * 0.035, 2, z, '250, 248, 245');
     } else if (b.typeId === 'riverside-dairy-apiary') {
-      // Tiny golden honeybees orbiting cheerfully beside the beehives!
+      // #6: Subtle warm golden nectar shimmer motes (replaces 2D geometric bee dots)
+      ctx.save();
       for (let i = 0; i < 3; i++) {
-        const a = animTime * (2.6 + i * 0.5) + i * 2.1;
-        const bx = imgX + tw * 0.78 + Math.cos(a) * 11 * z;
-        const by = imgY + th * 0.68 + Math.sin(a * 2) * 5 * z;
-        ctx.fillStyle = '#D4AF37';
+        const a = animTime * (1.4 + i * 0.35) + i * 2.1;
+        const bx = imgX + tw * 0.76 + Math.cos(a) * 9 * z;
+        const by = imgY + th * 0.66 + Math.sin(a * 1.5) * 4.5 * z;
+        const r = 3.2 * z;
+        const g = ctx.createRadialGradient(bx, by, 0, bx, by, r);
+        g.addColorStop(0, 'rgba(255, 240, 178, 0.55)');
+        g.addColorStop(1, 'rgba(255, 240, 178, 0)');
+        ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(bx, by, 2.2 * z, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.85)';
-        ctx.beginPath();
-        ctx.arc(bx - 1.2 * z, by - 1.5 * z, 1.2 * z, 0, Math.PI * 2);
+        ctx.arc(bx, by, r, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
     } else if (b.typeId === 'clock-tower') {
-      // Live ticking clock hands on the tower face
-      const dx = imgX + tw * 0.42;
-      const dy = imgY + th * 0.37;
-      ctx.strokeStyle = '#3B3228';
-      ctx.lineWidth = Math.max(1.2, 1.5 * z);
+      // Pixel-verified slender foreshortened clock hands centered on left dial (x = 43.2%, y = 41.8%)
+      const dx = imgX + tw * 0.432;
+      const dy = imgY + th * 0.418;
+      const minA = animTime * 0.85;
+      const hrA = animTime * 0.08;
+      const mx = Math.cos(minA) * 2.8 * z;
+      const my = Math.sin(minA) * 4.0 * z + mx * 0.48;
+      const hx = Math.cos(hrA) * 1.9 * z;
+      const hy = Math.sin(hrA) * 2.7 * z + hx * 0.48;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#3A2E22';
+      ctx.lineWidth = Math.max(0.65, 0.78 * z);
       ctx.beginPath();
       ctx.moveTo(dx, dy);
-      ctx.lineTo(dx + Math.cos(animTime * 1.1) * 5.5 * z, dy + Math.sin(animTime * 1.1) * 5.5 * z);
-      ctx.moveTo(dx, dy);
-      ctx.lineTo(dx + Math.cos(animTime * 0.12) * 3.8 * z, dy + Math.sin(animTime * 0.12) * 3.8 * z);
+      ctx.lineTo(dx + mx, dy + my);
       ctx.stroke();
+      ctx.lineWidth = Math.max(0.8, 0.95 * z);
+      ctx.beginPath();
+      ctx.moveTo(dx, dy);
+      ctx.lineTo(dx + hx, dy + hy);
+      ctx.stroke();
+      ctx.restore();
     } else if (b.typeId === 'stone-fountain') {
-      // Sparkling animated aqua water jets & shimmer droplets
-      const fx = imgX + tw * 0.5;
-      const fy = imgY + th * 0.28;
-      for (let i = 0; i < 6; i++) {
-        const p = (animTime * 1.6 + i * 0.16) % 1;
-        const side = i % 2 === 0 ? 1 : -1;
-        const spread = (8 + (i % 3) * 6) * z;
-        const x = fx + side * p * spread;
-        const y = fy + (p * p * 26 - p * 12) * z;
-        ctx.fillStyle = 'rgba(220, 250, 250, ' + (0.9 * (1 - p)).toFixed(2) + ')';
+      // Subtle realistic water-glint overlay calibrated to original 3D stone-fountain.png streams
+      // (Zero thick painted lines or oversized dots — preserves original 3D translucent water!)
+      const evalQuad = function (t, x0, y0, cx, cy, x1, y1) {
+        const it = 1 - t;
+        return {
+          x: it * it * x0 + 2 * it * t * cx + t * t * x1,
+          y: it * it * y0 + 2 * it * t * cy + t * t * y1,
+        };
+      };
+
+      const drawStreamGlint = function (s, isTop) {
+        const x0 = imgX + tw * s[0], y0 = imgY + th * s[1];
+        const cx = imgX + tw * s[2], cy = imgY + th * s[3];
+        const x1 = imgX + tw * s[4], y1 = imgY + th * s[5];
+        const phase = s[6];
+        const speed = isTop ? 1.15 : 1.35;
+
+        // 1. Delicate moving water-glint filaments sliding along the original 3D stream (1–1.4px, alpha 0.25–0.50)
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 2; k++) {
+          const t0 = (animTime * speed + phase + k * 0.5) % 1;
+          const segLen = isTop ? 0.16 : 0.18;
+          const t1 = Math.min(1, t0 + segLen);
+          const tm = (t0 + t1) * 0.5;
+          const p0 = evalQuad(t0, x0, y0, cx, cy, x1, y1);
+          const pm = evalQuad(tm, x0, y0, cx, cy, x1, y1);
+          const p1 = evalQuad(t1, x0, y0, cx, cy, x1, y1);
+          const fade = Math.sin(tm * Math.PI);
+          const alpha = (isTop ? 0.44 : 0.50) * fade;
+          if (alpha > 0.03) {
+            const grad = ctx.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
+            grad.addColorStop(0, 'rgba(244, 252, 255, 0)');
+            grad.addColorStop(0.5, 'rgba(248, 254, 255, ' + alpha.toFixed(3) + ')');
+            grad.addColorStop(1, 'rgba(244, 252, 255, 0)');
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = (isTop ? 1.05 : 1.35) * z;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.quadraticCurveTo(pm.x, pm.y, p1.x, p1.y);
+            ctx.stroke();
+          }
+        }
+
+        // 2. Soft mist glow (radialGradient) at exact landing point
+        const mistR = (isTop ? 4.2 : 6.2) * z;
+        const mistPulse = 0.82 + Math.sin(animTime * 4.4 + phase * 6.28) * 0.18;
+        const mGrad = ctx.createRadialGradient(x1, y1, 0, x1, y1, mistR);
+        mGrad.addColorStop(0, 'rgba(246, 253, 255, ' + ((isTop ? 0.24 : 0.30) * mistPulse).toFixed(3) + ')');
+        mGrad.addColorStop(0.55, 'rgba(220, 246, 248, ' + ((isTop ? 0.10 : 0.14) * mistPulse).toFixed(3) + ')');
+        mGrad.addColorStop(1, 'rgba(220, 246, 248, 0)');
+        ctx.fillStyle = mGrad;
         ctx.beginPath();
-        ctx.arc(x, y, (2.4 - p) * z, 0, Math.PI * 2);
+        ctx.ellipse(x1, y1, mistR, mistR * 0.52, 0, 0, Math.PI * 2);
         ctx.fill();
+
+        // 3. Soft feathered spray mist wisps (ZERO solid geometric circles!)
+        for (let d = 0; d < 2; d++) {
+          const dp = (animTime * 1.65 + phase * 1.7 + d * 0.53) % 1;
+          const dir = d === 0 ? -1 : 1;
+          const dx = x1 + dir * dp * (isTop ? 3.4 : 4.8) * z;
+          const dy = y1 - Math.sin(dp * Math.PI) * (isTop ? 3.0 : 4.2) * z;
+          const mr = (2.2 + dp * 1.8) * z;
+          const sa = 0.28 * Math.sin(dp * Math.PI);
+          if (sa > 0.02) {
+            const sg = ctx.createRadialGradient(dx, dy, 0, dx, dy, mr);
+            sg.addColorStop(0, 'rgba(248, 254, 255, ' + sa.toFixed(3) + ')');
+            sg.addColorStop(1, 'rgba(248, 254, 255, 0)');
+            ctx.fillStyle = sg;
+            ctx.beginPath();
+            ctx.ellipse(dx, dy, mr, mr * 0.7, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 4. Delicate 2:1 isometric expanding water surface ripple fading cleanly to 0
+        const rp = (animTime * (isTop ? 0.95 : 0.85) + phase) % 1;
+        const rAlpha = (isTop ? 0.34 : 0.42) * (1 - rp) * (1 - rp * 0.35);
+        if (rAlpha > 0.02) {
+          const rx = ((isTop ? 2.0 : 3.0) + rp * (isTop ? 5.5 : 8.5)) * z;
+          ctx.strokeStyle = 'rgba(236, 252, 255, ' + rAlpha.toFixed(3) + ')';
+          ctx.lineWidth = 0.85 * z;
+          ctx.beginPath();
+          ctx.ellipse(x1, y1, rx, rx * 0.5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+
+      // Top golden finial 4 fine arcs -> middle stone bowl water
+      const topArcs = [
+        [0.480, 0.080, 0.395, 0.032, 0.340, 0.305, 0.04],
+        [0.488, 0.085, 0.448, 0.058, 0.425, 0.335, 0.31],
+        [0.512, 0.085, 0.552, 0.058, 0.575, 0.335, 0.58],
+        [0.520, 0.080, 0.605, 0.032, 0.660, 0.305, 0.83],
+      ];
+      for (let i = 0; i < topArcs.length; i++) {
+        drawStreamGlint(topArcs[i], true);
       }
-    } else if (b.typeId === 'victorian-conservatory' || b.typeId === 'chocolatier-gelateria') {
-      for (let i = 0; i < 3; i++) {
-        const phase = (animTime * 0.9 + i * 0.33) % 1;
-        const gx = imgX + tw * (0.28 + i * 0.22);
-        const gy = imgY + th * (0.34 - phase * 0.14);
-        ctx.fillStyle = 'rgba(255, 248, 214, ' + Math.sin(phase * Math.PI).toFixed(2) + ')';
-        ctx.beginPath();
-        ctx.arc(gx, gy, 2.5 * z, 0, Math.PI * 2);
-        ctx.fill();
+
+      // Middle bowl 6 carved notch cascades -> wide lower turquoise pool
+      const lowerCascades = [
+        [0.245, 0.335, 0.220, 0.455, 0.202, 0.635, 0.08],
+        [0.305, 0.375, 0.285, 0.515, 0.270, 0.705, 0.24],
+        [0.415, 0.400, 0.412, 0.560, 0.408, 0.755, 0.45],
+        [0.575, 0.400, 0.585, 0.560, 0.592, 0.755, 0.62],
+        [0.695, 0.375, 0.715, 0.515, 0.732, 0.705, 0.79],
+        [0.755, 0.335, 0.780, 0.455, 0.798, 0.635, 0.93],
+      ];
+      for (let i = 0; i < lowerCascades.length; i++) {
+        drawStreamGlint(lowerCascades[i], false);
       }
+
+      // 5. Occasional sunlit micro-sparkles on middle & lower turquoise basin surfaces
+      const glints = [
+        [0.46, 0.34, 0.1], [0.55, 0.31, 1.4],
+        [0.34, 0.66, 2.3], [0.51, 0.76, 3.6], [0.67, 0.64, 4.9],
+      ];
+      ctx.save();
+      for (let g = 0; g < glints.length; g++) {
+        const gp = Math.sin(animTime * 2.2 + glints[g][2]);
+        if (gp > 0.62) {
+          const sa = ((gp - 0.62) / 0.38) * 0.68;
+          const sx = imgX + tw * glints[g][0];
+          const sy = imgY + th * glints[g][1];
+          const sl = (1.6 + sa * 1.4) * z;
+          ctx.strokeStyle = 'rgba(255, 255, 250, ' + sa.toFixed(3) + ')';
+          ctx.lineWidth = 0.85 * z;
+          ctx.beginPath();
+          ctx.moveTo(sx - sl, sy); ctx.lineTo(sx + sl, sy);
+          ctx.moveTo(sx, sy - sl * 0.7); ctx.lineTo(sx, sy + sl * 0.7);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    } else if (b.typeId === 'chocolatier-gelateria') {
+      // Soft chimney smoke from chocolatier brick chimney (x = 70%, y = 9%) — ZERO flat geometric circles!
+      drawChimneySmoke(imgX + tw * 0.70, imgY + th * 0.09, busy ? 4 : 2, z, '255, 246, 236');
+    } else if (b.typeId === 'victorian-conservatory') {
+      // Delicate sunlit glass 4-point star glints (ZERO flat geometric circles!)
+      ctx.save();
+      const glassPts = [[0.38, 0.24, 0.2], [0.56, 0.18, 1.8], [0.64, 0.34, 3.5]];
+      for (let i = 0; i < glassPts.length; i++) {
+        const gp = Math.sin(animTime * 1.8 + glassPts[i][2]);
+        if (gp > 0.58) {
+          const sa = ((gp - 0.58) / 0.42) * 0.65;
+          const gx = imgX + tw * glassPts[i][0];
+          const gy = imgY + th * glassPts[i][1];
+          const sl = (2.0 + sa * 1.8) * z;
+          ctx.strokeStyle = 'rgba(255, 253, 240, ' + sa.toFixed(3) + ')';
+          ctx.lineWidth = 0.9 * z;
+          ctx.beginPath();
+          ctx.moveTo(gx - sl, gy); ctx.lineTo(gx + sl, gy);
+          ctx.moveTo(gx, gy - sl); ctx.lineTo(gx, gy + sl);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
     }
   }
 
   function drawChimneySmoke(cx, cy, puffs, z, rgb) {
+    ctx.save();
     for (let s = 0; s < puffs; s++) {
-      const p = (animTime * 0.65 + s / puffs) % 1;
-      ctx.beginPath();
-      ctx.arc(cx + Math.sin(p * 4.5 + s) * 4.5 * z, cy - (4 + p * 22) * z, (3 + p * 5) * z, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(' + rgb + ', ' + (0.62 * (1 - p)).toFixed(2) + ')';
-      ctx.fill();
+      const p = (animTime * 0.48 + s / puffs) % 1;
+      const sx = cx + Math.sin(p * 4.2 + s * 1.9) * (3.5 + p * 3.2) * z + p * 4.0 * z;
+      const sy = cy - (2.5 + p * 24) * z;
+      const sr = (4.2 + p * 8.5) * z;
+      const fade = Math.sin(Math.min(1, p * 1.25) * Math.PI) * (1 - p * 0.65);
+      const peakA = 0.32 * Math.max(0, fade);
+      if (peakA > 0.015) {
+        const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+        grad.addColorStop(0, 'rgba(' + rgb + ', ' + peakA.toFixed(3) + ')');
+        grad.addColorStop(0.5, 'rgba(' + rgb + ', ' + (peakA * 0.45).toFixed(3) + ')');
+        grad.addColorStop(1, 'rgba(' + rgb + ', 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
+    ctx.restore();
   }
 
   function drawProceduralArchitecture(b, def, cx, baseY, bw, bh, z) {
@@ -2373,17 +2893,206 @@
     ctx.restore();
   }
 
+  const VILLAGER_SPRITE_IDS = [
+    'villager-gentleman',
+    'villager-lady',
+    'villager-baker',
+    'villager-gardener',
+  ];
+
+  function drawRoyalTeaBubble(bx, by, z, phase) {
+    const teaBubbleImg = EGV.ASSETS && EGV.ASSETS.getUiIconImage ? EGV.ASSETS.getUiIconImage('bubble-tea') : null;
+    if (teaBubbleImg) {
+      const dim = 23 * z;
+      ctx.drawImage(teaBubbleImg, bx - dim * 0.5, by - dim * 0.5, dim, dim);
+      return;
+    }
+    const bw = 28 * z;
+    const bh = 23 * z;
+    const rx = bx - bw * 0.5;
+    const ry = by - bh * 0.5;
+    const glow = 0.22 + (Math.sin(animTime * 3.4 + phase) * 0.5 + 0.5) * 0.16;
+
+    ctx.save();
+    // Soft warm breathing golden aura behind badge
+    ctx.fillStyle = 'rgba(212, 175, 55, ' + glow.toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.ellipse(bx, by, bw * 0.68, bh * 0.68, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cream parchment pill body with subtle drop shadow & bottom pointer tail
+    ctx.shadowColor = 'rgba(66, 52, 28, 0.24)';
+    ctx.shadowBlur = 6 * z;
+    ctx.shadowOffsetY = 2 * z;
+
+    const grad = ctx.createLinearGradient(bx, ry, bx, ry + bh);
+    grad.addColorStop(0, '#FFFDF7');
+    grad.addColorStop(1, '#F5ECD9');
+
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#D4AF37';
+    ctx.lineWidth = Math.max(1.2, 1.5 * z);
+
+    roundRect(rx, ry, bw, bh, 9 * z);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pointer tail at bottom center
+    ctx.shadowColor = 'transparent';
+    ctx.beginPath();
+    ctx.moveTo(bx - 3.6 * z, ry + bh - 0.8 * z);
+    ctx.lineTo(bx, ry + bh + 4.4 * z);
+    ctx.lineTo(bx + 3.6 * z, ry + bh - 0.8 * z);
+    ctx.closePath();
+    ctx.fillStyle = '#F5ECD9';
+    ctx.fill();
+    ctx.strokeStyle = '#D4AF37';
+    ctx.lineWidth = Math.max(1.0, 1.2 * z);
+    ctx.beginPath();
+    ctx.moveTo(bx - 3.6 * z, ry + bh - 0.4 * z);
+    ctx.lineTo(bx, ry + bh + 4.4 * z);
+    ctx.lineTo(bx + 3.6 * z, ry + bh - 0.4 * z);
+    ctx.stroke();
+
+    // Inner delicate champagne-gold hairline frame
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.42)';
+    ctx.lineWidth = Math.max(0.7, 0.85 * z);
+    roundRect(rx + 2.2 * z, ry + 2.2 * z, bw - 4.4 * z, bh - 4.4 * z, 6.8 * z);
+    ctx.stroke();
+
+    // Miniature Lake-Aqua & Gold English Teacup inside the badge
+    const cy = by + 3.2 * z;
+    // Saucer
+    ctx.fillStyle = '#D4AF37';
+    ctx.beginPath();
+    ctx.ellipse(bx - 0.5 * z, cy + 3.2 * z, 7.2 * z, 1.7 * z, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Cup handle
+    ctx.strokeStyle = '#D4AF37';
+    ctx.lineWidth = Math.max(1.0, 1.3 * z);
+    ctx.beginPath();
+    ctx.arc(bx + 4.8 * z, cy - 0.6 * z, 2.5 * z, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.stroke();
+    // Aqua teacup bowl
+    ctx.fillStyle = '#66CCCC';
+    ctx.strokeStyle = '#3F9A9A';
+    ctx.lineWidth = Math.max(0.7, 0.85 * z);
+    ctx.beginPath();
+    ctx.moveTo(bx - 5.2 * z, cy - 3.2 * z);
+    ctx.lineTo(bx + 4.4 * z, cy - 3.2 * z);
+    ctx.quadraticCurveTo(bx + 4.0 * z, cy + 2.6 * z, bx - 0.4 * z, cy + 2.6 * z);
+    ctx.quadraticCurveTo(bx - 4.8 * z, cy + 2.6 * z, bx - 5.2 * z, cy - 3.2 * z);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Gold teacup rim highlight
+    ctx.strokeStyle = '#E6C65C';
+    ctx.lineWidth = Math.max(0.9, 1.1 * z);
+    ctx.beginPath();
+    ctx.moveTo(bx - 5.0 * z, cy - 3.1 * z);
+    ctx.lineTo(bx + 4.2 * z, cy - 3.1 * z);
+    ctx.stroke();
+
+    // Two gentle animated golden steam curls rising from the teacup
+    const steamShift = Math.sin(animTime * 4.2 + phase) * 1.1 * z;
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.85)';
+    ctx.lineWidth = Math.max(0.85, 1.05 * z);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bx - 2.2 * z, cy - 5.2 * z);
+    ctx.quadraticCurveTo(bx - 3.4 * z + steamShift, cy - 7.4 * z, bx - 1.8 * z, cy - 9.4 * z);
+    ctx.moveTo(bx + 1.4 * z, cy - 5.4 * z);
+    ctx.quadraticCurveTo(bx + 2.6 * z - steamShift, cy - 7.6 * z, bx + 1.2 * z, cy - 9.6 * z);
+    ctx.stroke();
+
+    // Tiny twinkling champagne-gold 4-point star accent
+    const starAlpha = 0.55 + 0.45 * Math.sin(animTime * 5.2 + phase);
+    ctx.fillStyle = 'rgba(212, 175, 55, ' + starAlpha.toFixed(2) + ')';
+    const sx = bx + 7.8 * z;
+    const sy = by - 5.4 * z;
+    const sr = 2.4 * z;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - sr);
+    ctx.lineTo(sx + sr * 0.32, sy - sr * 0.32);
+    ctx.lineTo(sx + sr, sy);
+    ctx.lineTo(sx + sr * 0.32, sy + sr * 0.32);
+    ctx.lineTo(sx, sy + sr);
+    ctx.lineTo(sx - sr * 0.32, sy + sr * 0.32);
+    ctx.lineTo(sx - sr, sy);
+    ctx.lineTo(sx - sr * 0.32, sy - sr * 0.32);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function drawVillager(v, z, isRainy) {
     const pt = gridToScreen(v.gx, v.gy);
-    const isWalking = v.mode === 'walk';
+    const isStepping = v.visitState === 'entering' || v.visitState === 'leaving' || v.mode === 'walk';
     const cycle = v.walkCycle || 0;
-    const strideShift = isWalking ? Math.sin(cycle) * 2.2 * z : 0;
-    const subtleStepLift = isWalking ? Math.abs(Math.sin(cycle)) * 0.55 * z : 0;
     const facing = v.facing || 1;
     const footY = pt.y + TILE_H * 0.5 * z;
-    // Deterministically alternate between British Gentleman & British Lady styling
+    const alpha = v.alpha !== undefined ? v.alpha : 1;
+    if (alpha <= 0.01) return;
+
     const idNum = parseInt(String(v.id || '0').replace(/\D/g, ''), 10) || 0;
+    const spriteId = v.spriteId || VILLAGER_SPRITE_IDS[idNum % VILLAGER_SPRITE_IDS.length];
+    const vImg = EGV.ASSETS && EGV.ASSETS.getCharacterImage ? EGV.ASSETS.getCharacterImage(spriteId) : null;
+
+    if (vImg) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // Happy Q-bounce jump & elastic squash/stretch when rewarded
+      let jumpY = 0;
+      let sx = 1;
+      let sy = 1;
+      if (v.visitState === 'happy' && v.happyJump > 0) {
+        const ht = v.happyJump;
+        jumpY = Math.sin(ht * Math.PI) * 11.5 * z;
+        const sq = Math.sin(ht * Math.PI * 2) * 0.10;
+        sx = 1 - sq;
+        sy = 1 + sq;
+      }
+
+      // Soft grounded contact shadow beneath shoes (shrinks subtly during happy jump)
+      const shScale = Math.max(0.65, 1 - jumpY / (30 * z));
+      ctx.fillStyle = 'rgba(26, 38, 30, 0.27)';
+      ctx.beginPath();
+      ctx.ellipse(pt.x + 1.2 * z, footY + 0.6 * z, 7.0 * shScale * z, 3.0 * shScale * z, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Gentle stepping sway when entering/leaving, ultra-subtle breathing micro-float when waiting at doorstep
+      const stepLift = isStepping
+        ? Math.abs(Math.sin(cycle)) * 1.15 * z
+        : Math.sin(animTime * 2.2 + (v.phase || 0)) * 0.55 * z;
+      const swayRad = isStepping ? Math.sin(cycle) * 0.048 : 0;
+      const vh = 23.5 * z;
+      const vw = vh * (vImg.naturalWidth / vImg.naturalHeight);
+
+      ctx.save();
+      ctx.translate(pt.x, footY + 1.2 * z - stepLift - jumpY);
+      ctx.rotate(swayRad);
+      ctx.scale((facing < 0 ? -1 : 1) * sx, sy);
+      ctx.drawImage(vImg, -vw * 0.5, -vh, vw, vh);
+      ctx.restore();
+
+      // Upgraded Royal Cream Parchment Tea-Cup Speech Bubble Badge above the villager's hat
+      if (v.hasBubble) {
+        const bx = pt.x;
+        const by = footY - vh - 11.5 * z + Math.sin(animTime * 3.2 + (v.phase || 0)) * 1.5 * z;
+        drawRoyalTeaBubble(bx, by, z, v.phase || 0);
+        hitRegions.villagers.push({ villager: v, x: bx, y: by, r: Math.max(24, 20 * z) });
+      }
+      ctx.restore();
+      return;
+    }
+
+    const strideShift = isStepping ? Math.sin(cycle) * 2.2 * z : 0;
+    const subtleStepLift = isStepping ? Math.abs(Math.sin(cycle)) * 0.55 * z : 0;
     const isLady = idNum % 2 === 1;
+    const coatColor = v.coatColor || '#5D8B8E';
+    const hatColor = v.hatColor || '#424B4F';
 
     // Grounded directional contact shadow beneath feet
     ctx.fillStyle = 'rgba(28, 40, 32, 0.26)';
@@ -2406,7 +3115,7 @@
 
     if (isLady) {
       // Graceful flared British A-line dress & capelet
-      ctx.fillStyle = v.coatColor;
+      ctx.fillStyle = coatColor;
       ctx.strokeStyle = 'rgba(42, 40, 38, 0.45)';
       ctx.lineWidth = 0.85 * z;
       ctx.beginPath();
@@ -2425,7 +3134,7 @@
       ctx.fill();
     } else {
       // Tailored British gentleman tweed overcoat with lapel & scarf
-      ctx.fillStyle = v.coatColor;
+      ctx.fillStyle = coatColor;
       ctx.strokeStyle = 'rgba(42, 44, 46, 0.45)';
       ctx.lineWidth = 0.85 * z;
       ctx.beginPath();
@@ -2466,7 +3175,7 @@
       ctx.moveTo(pt.x + facing * 2 * z, baseY - 9 * z);
       ctx.lineTo(pt.x + facing * 1 * z, baseY - 20 * z);
       ctx.stroke();
-      ctx.fillStyle = v.coatColor;
+      ctx.fillStyle = coatColor;
       ctx.beginPath();
       ctx.arc(pt.x + facing * 0.8 * z, baseY - 18.8 * z, 7.8 * z, Math.PI, 0);
       ctx.closePath();
@@ -2489,7 +3198,7 @@
       ctx.fill();
     } else {
       // Classic British bowler / derby hat with ribbon
-      ctx.fillStyle = v.hatColor;
+      ctx.fillStyle = hatColor;
       ctx.beginPath();
       ctx.ellipse(pt.x + facing * 0.4 * z, baseY - 17.8 * z, 4.8 * z, 1.5 * z, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -2853,6 +3562,7 @@
         cameraTarget = null;
       }
     }
+    clampCamera();
 
     // Reset dynamic hit regions & top-layer tags
     hitRegions.bubbles.length = 0;
@@ -2865,21 +3575,33 @@
 
     const weather = EGV.STATE.getCurrentWeather(state);
     drawBackdrop(weather.id);
-    drawSurroundingWoodland('back');
     drawNorthernLandmarks(state);
     drawGroundGrid(state);
 
     // Draw flat ground-level paths first so villagers, fences & structures cleanly overlap
     const z = camera.zoom;
     const elevated = [];
-    // Collect cloud-free wild woodland trees, persistent deed signposts & dynamic cream-white estate fences!
+    // Collect grounded outer Cotswold pine woodland, locked zone props & dynamic cream-white estate fences!
+    collectOuterWoodlandProps(elevated);
     collectLockedZoneProps(state, interaction, elevated);
     collectEstateBoundaryFences(state, elevated);
+
+    const cobSet = {};
+    for (let i = 0; i < state.buildings.length; i++) {
+      const b = state.buildings[i];
+      if (b.typeId === 'cobblestone-path') {
+        cobSet[b.gx + ',' + b.gy] = true;
+      }
+    }
+    // Treat river bridge approaches as connected so cobblestone joins the bridge abutments cleanly
+    for (let bi = 0; bi < EGV.DATA.BRIDGE_YS.length; bi++) {
+      cobSet[EGV.DATA.RIVER_X + ',' + EGV.DATA.BRIDGE_YS[bi]] = true;
+    }
 
     for (let i = 0; i < state.buildings.length; i++) {
       const b = state.buildings[i];
       if (b.typeId === 'cobblestone-path') {
-        drawCobblestone(gridToScreen(b.gx, b.gy), z);
+        drawCobblestone(gridToScreen(b.gx, b.gy), z, b.gx, b.gy, cobSet);
       } else {
         const def = EGV.DATA.BUILDINGS[b.typeId];
         const size = def ? def.size : 1;
@@ -2891,16 +3613,28 @@
       }
     }
 
-    // Draw 3D stone-and-oak river bridges right above cobblestone roads (below villagers/buildings) so all 4 lanterns & planters sit crisp and unclipped!
-    drawRiverBridges(z);
-
-    for (let i = 0; i < state.villagers.length; i++) {
-      const v = state.villagers[i];
+    // Depth-sort 3D stone-and-oak river bridges alongside buildings & villagers so buildings behind the bridge never step onto it, while villagers walk cleanly on top!
+    const riverX = EGV.DATA.RIVER_X;
+    for (let bi = 0; bi < EGV.DATA.BRIDGE_YS.length; bi++) {
+      const by = EGV.DATA.BRIDGE_YS[bi];
       elevated.push({
-        kind: 'villager',
-        ref: v,
-        depth: v.gx + v.gy + 0.15,
+        kind: 'bridge',
+        rx: riverX,
+        by: by,
+        depth: riverX + by - 0.5,
       });
+    }
+
+    const hideVillagers = EGV.DEV && EGV.DEV.areVillagersHidden && EGV.DEV.areVillagersHidden();
+    if (!hideVillagers) {
+      for (let i = 0; i < state.villagers.length; i++) {
+        const v = state.villagers[i];
+        elevated.push({
+          kind: 'villager',
+          ref: v,
+          depth: v.gx + v.gy + 0.15,
+        });
+      }
     }
 
     elevated.sort(function (a, b) {
@@ -2911,7 +3645,9 @@
     const isRainy = weather.id === 'rainy';
     for (let i = 0; i < elevated.length; i++) {
       const item = elevated[i];
-      if (item.kind === 'villager') {
+      if (item.kind === 'bridge') {
+        drawSingleRiverBridge(item.rx, item.by, z);
+      } else if (item.kind === 'villager') {
         drawVillager(item.ref, z, isRainy);
       } else if (item.kind === 'fence') {
         const pA = gridToScreen(item.a[0], item.a[1]);
@@ -2921,11 +3657,18 @@
         drawDeedSignpost(item.gx, item.gy, item.zone, item.isHovered, z);
       } else if (item.kind === 'wild-prop') {
         const pt = gridToScreen(item.gx, item.gy);
+        ctx.save();
+        if (item.flip) {
+          ctx.translate(pt.x, 0);
+          ctx.scale(-1, 1);
+          ctx.translate(-pt.x, 0);
+        }
         if (item.propType === 'pine-tree') {
           drawPineTree(pt.x, pt.y + TILE_H * 0.55 * z, z * item.scale);
         } else {
           drawDecorSmall({ typeId: item.propType, gx: item.gx, gy: item.gy }, pt, z * item.scale);
         }
+        ctx.restore();
       } else {
         const b = item.ref;
         const def = EGV.DATA.BUILDINGS[b.typeId];
@@ -2935,27 +3678,28 @@
         } else if (def && def.size === 1) {
           drawDecorSmall(b, gridToScreen(b.gx, b.gy), z);
         } else {
-          drawBuilding2x2(b, z, isSel);
+          const isXray = !!(interaction && interaction.mode === 'edit' && interaction.xray);
+          drawBuilding2x2(b, z, isSel, isXray, state);
         }
       }
     }
 
     drawCropHarvestAnims(dt);
-    drawSurroundingWoodland('front');
     drawVipBalloon(state);
     drawPlacementPreview(state, interaction);
     drawJuiceParticles();
     drawWeatherEffects(weather.id, dt);
-    // Subtle warm sunlit edge vignette uniting the countryside frame
-    const vig = ctx.createRadialGradient(width * 0.5, height * 0.5, Math.min(width, height) * 0.38, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
+    // Soft valley mist rim vignette uniting the endless countryside horizon
+    const vig = ctx.createRadialGradient(width * 0.5, height * 0.5, Math.min(width, height) * 0.36, width * 0.5, height * 0.5, Math.max(width, height) * 0.74);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(34, 48, 40, 0.14)');
+    vig.addColorStop(0.75, 'rgba(218, 232, 224, 0.08)');
+    vig.addColorStop(1, 'rgba(182, 206, 194, 0.28)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, width, height);
     // Draw all floating nameplates on the topmost world layer so no roof or chimney ever clips them
     for (let i = 0; i < deferredTags.length; i++) {
       const t = deferredTags[i];
-      drawFloatingTag(t.x, t.y, t.label, t.accent);
+      drawFloatingTag(t.x, t.y, t.label, t.accent, t.iconKind, t.hasAlert);
     }
     drawFloatingTexts(state);
     drawFireworks(state);
@@ -2969,6 +3713,7 @@
     init: init,
     resize: resize,
     centerCamera: centerCamera,
+    clampCamera: clampCamera,
     setSplashDrift: setSplashDrift,
     panToGrid: panToGrid,
     cancelPan: cancelPan,

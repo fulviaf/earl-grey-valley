@@ -10,6 +10,9 @@
   <meta name="theme-color" content="#DCE6E1" />
   <meta name="format-detection" content="telephone=no" />
   <title>伯爵茶山谷 · Earl Grey Valley</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,SOFT,wght@9..144,100,700&display=swap" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
@@ -55,29 +58,53 @@
       </div>
     </section>
 
-    <!-- Top Liquid Glass HUD -->
+    <!-- Top Commercial Hybrid HUD -->
     <header class="hud-top">
-      <div class="hud-group hud-brand glass-pill" id="btn-level-pill" title="查看山谷成長里程碑">
-        <div class="level-badge" id="hud-level">Lv.1</div>
-        <div class="brand-meta">
-          <div class="brand-title-row">
-            <span class="valley-title" id="hud-title">河畔小茶園</span>
+      <!-- Top-Left: 3D Avatar Frame (Curved Ribbon + Portrait + Scalloped Lv Seal) + XP Bar + Row 2 (Audio + Settings) -->
+      <div class="hud-group hud-brand profile-cluster" id="btn-level-pill" title="點擊查看莊園主檔案、更換頭像與成長里程碑">
+        <div class="player-avatar-frame has-3d-frame">
+          <div class="player-avatar-ring" id="hud-avatar-slot" aria-hidden="true"></div>
+          <img class="avatar-frame-overlay" src="./assets/ui/ui-avatar-frame.png" alt="" aria-hidden="true" />
+          <div class="valley-ribbon" aria-label="伯爵茶山谷">
+            <svg class="valley-ribbon-svg" viewBox="0 0 160 34" aria-hidden="true">
+              <defs>
+                <path id="valley-ribbon-arc" d="M 6,19 Q 80,6 154,19" />
+              </defs>
+              <text class="valley-title-curved" dominant-baseline="middle">
+                <textPath id="hud-title" href="#valley-ribbon-arc" startOffset="50%" text-anchor="middle">Earl Grey Valley</textPath>
+              </text>
+            </svg>
             <span class="milestone-dot hidden" id="hud-milestone-dot"></span>
           </div>
-          <div class="xp-bar-track">
-            <div class="xp-bar-fill" id="hud-xp-fill"></div>
+          <div class="level-badge" id="hud-level">Lv.1</div>
+        </div>
+        <div class="profile-right-col">
+          <div class="xp-bar-shell">
+            <div class="xp-bar-track">
+              <div class="xp-bar-fill" id="hud-xp-fill"></div>
+              <span class="xp-bar-text" id="hud-xp-text">0 / 75 XP</span>
+            </div>
+          </div>
+          <div class="profile-sub-row">
+            <button class="hud-round-btn" id="btn-audio" type="button" title="開關背景音樂與音效" aria-label="開關音效">
+              <span class="hud-round-icon" id="audio-icon-slot" data-hud-icon="icon-sound-off"></span>
+            </button>
+            <button class="hud-round-btn" id="btn-save-menu" type="button" title="設定、重播教學與 JSON 存檔" aria-label="遊戲設定">
+              <span class="hud-round-icon" data-hud-icon="icon-settings"></span>
+            </button>
           </div>
         </div>
       </div>
 
+      <!-- Desktop Top-Center: Full Single-Row Resource Bar (>= 768px) -->
       <div class="hud-group hud-stats glass-pill">
         <div class="stat-chip" id="stat-chip-coins" title="山谷金幣">
-          <span class="stat-icon accent-gold" data-icon="coin"></span>
+          <span class="stat-hud-icon" data-hud-icon="icon-coin"></span>
           <span class="stat-val" id="hud-coins">320</span>
         </div>
         <div class="stat-divider"></div>
         <div class="stat-chip" title="居民人口 / 人口上限">
-          <span class="stat-icon accent-sage" data-icon="pop"></span>
+          <span class="stat-hud-icon" data-hud-icon="icon-pop"></span>
           <span class="stat-val" id="hud-pop">6 / 8</span>
         </div>
         <div class="stat-divider"></div>
@@ -87,7 +114,7 @@
         </div>
         <div class="stat-divider"></div>
         <div class="stat-chip" title="沙漏加速券（立即完成作物或當前工坊排隊）">
-          <span class="stat-icon accent-aqua" data-icon="ticket"></span>
+          <span class="stat-hud-icon" data-hud-icon="icon-ticket"></span>
           <span class="stat-val" id="hud-tickets">3</span>
         </div>
         <div class="stat-divider"></div>
@@ -97,30 +124,80 @@
         </div>
       </div>
 
-      <div class="hud-group hud-utilities">
-        <button class="icon-btn glass-pill" id="btn-audio" title="開關背景音樂與音效">
-          <span data-icon="soundOff" id="audio-icon-slot"></span>
-        </button>
-        <button class="icon-btn glass-pill" id="btn-save-menu" title="設定、重播教學與 JSON 存檔">
-          <span data-icon="settings"></span>
+      <!-- Mobile Top-Right: Compact Stacked Resource Capsules (< 768px) -->
+      <div class="hud-group hud-mobile-stats" aria-label="主要資源">
+        <div class="m-res-pill" id="stat-chip-m-coins" title="山谷金幣">
+          <span class="m-res-icon" data-hud-icon="icon-coin"></span>
+          <span class="m-res-val" id="hud-m-coins">320</span>
+        </div>
+        <div class="m-res-pill" id="stat-chip-m-tickets" title="沙漏加速券">
+          <span class="m-res-icon" data-hud-icon="icon-ticket"></span>
+          <span class="m-res-val" id="hud-m-tickets">3</span>
+        </div>
+        <button class="m-res-pill m-res-btn" id="stat-chip-m-pop" type="button" title="點擊查看人口與山谷幸福度">
+          <span class="m-res-icon" data-hud-icon="icon-pop"></span>
+          <span class="m-res-val" id="hud-m-pop">6</span>
         </button>
       </div>
     </header>
 
-    <!-- Persistent Compact Objective Tracker (top-left, auto-hides during splash/FTUE/mode banner) -->
-    <button class="objective-tracker glass-card hidden" id="objective-tracker" title="點擊前往目前山谷目標">
-      <span class="objective-icon" data-icon="compass"></span>
-      <div class="objective-body">
-        <span class="objective-label">當前目標</span>
-        <span class="objective-text" id="objective-text">完成 2 張貨車訂單 [0/2]</span>
+    <!-- Dedicated Center-Top Timed Text Zone (Villager Quotes, Weather/System Toasts & Edit Banner) -->
+    <div class="hud-banner-zone" id="hud-banner-zone" aria-live="polite">
+      <!-- Active Mode Banner (Edit / Placement) -->
+      <div class="mode-banner glass-card hidden" id="mode-banner">
+        <div class="mode-banner-text" id="mode-banner-text"></div>
+        <div class="mode-banner-actions" id="mode-banner-actions"></div>
       </div>
-      <span class="objective-arrow" data-icon="arrowRight"></span>
-    </button>
 
-    <!-- Active Mode Banner (Edit / Placement) -->
-    <div class="mode-banner glass-card hidden" id="mode-banner">
-      <div class="mode-banner-text" id="mode-banner-text"></div>
-      <div class="mode-banner-actions" id="mode-banner-actions"></div>
+      <!-- Floating Villager Quote Card with Framed Portrait -->
+      <div class="villager-toast glass-card hidden" id="villager-card">
+        <div class="portrait-medallion villager-portrait" id="villager-portrait" aria-hidden="true">
+          <span data-icon="pop"></span>
+        </div>
+        <div class="villager-card-body">
+          <div class="villager-card-header">
+            <span class="villager-name" id="villager-card-name"></span>
+            <span class="villager-reward" id="villager-card-reward"></span>
+          </div>
+          <p class="villager-quote" id="villager-card-quote"></p>
+        </div>
+      </div>
+
+      <!-- Subtle Toast Container -->
+      <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+    </div>
+
+    <!-- Left Mid-Top Circular Event Badges (shifted cleanly below the Timed Text Zone) -->
+    <div class="hud-left-badges" id="hud-left-badges">
+      <!-- VIP Royal Balloon Circular Badge -->
+      <button class="hud-circle-badge vip-circle-badge hidden" id="vip-ribbon" type="button" title="點擊查看皇家熱氣球 VIP 限時委託">
+        <span class="circle-badge-disc vip-disc" id="vip-ribbon-icon-slot">
+          <span data-icon="balloon"></span>
+        </span>
+        <span class="circle-badge-pill" id="vip-ribbon-timer">180s</span>
+      </button>
+
+      <!-- Rainy Boost Circular Badge (Mobile-only & ONLY visible while raining!) -->
+      <button class="hud-circle-badge rain-circle-badge hidden" id="hud-rain-badge" type="button" title="山谷細雨滋潤中：農作物生長加速 +20%">
+        <span class="circle-badge-disc rain-disc" data-hud-icon="icon-rain"></span>
+        <span class="circle-badge-pill">+20%</span>
+      </button>
+    </div>
+
+    <!-- Bottom-Left Collapsible Objective Compass + Semi-Transparent Goal Panel (1 row above Dock) -->
+    <div class="hud-bottom-left" id="hud-bottom-left">
+      <button class="obj-compass-btn" id="btn-objective-toggle" type="button" title="展開／收合當前山谷目標" aria-label="當前山谷目標">
+        <span class="obj-compass-icon" data-hud-icon="icon-compass"></span>
+        <span class="obj-red-dot" id="objective-dot">1</span>
+      </button>
+      <div class="objective-tracker hidden" id="objective-tracker">
+        <div class="objective-body">
+          <span class="objective-label">當前目標</span>
+          <span class="objective-text" id="objective-text">完成 2 張貨車訂單 [0/2]</span>
+          <div class="objective-bar-track"><div class="objective-bar-fill" id="objective-bar-fill"></div></div>
+        </div>
+        <button class="objective-go-pill" id="btn-objective-go" type="button">前往</button>
+      </div>
     </div>
 
     <!-- Non-blocking FTUE Spotlight + Butler Bubble Layer -->
@@ -142,71 +219,41 @@
       </div>
     </div>
 
-    <!-- Floating Villager Quote Card with Framed Portrait -->
-    <div class="villager-toast glass-card hidden" id="villager-card">
-      <div class="portrait-medallion villager-portrait" id="villager-portrait" aria-hidden="true">
-        <span data-icon="pop"></span>
-      </div>
-      <div class="villager-card-body">
-        <div class="villager-card-header">
-          <span class="villager-name" id="villager-card-name"></span>
-          <span class="villager-reward" id="villager-card-reward"></span>
-        </div>
-        <p class="villager-quote" id="villager-card-quote"></p>
-      </div>
-    </div>
-
-    <!-- VIP Royal Balloon Event Floating Ribbon -->
-    <button class="vip-ribbon glass-card hidden" id="vip-ribbon" title="點擊查看皇家熱氣球 VIP 限時委託">
-      <span class="vip-ribbon-icon" data-icon="balloon"></span>
-      <div class="vip-ribbon-body">
-        <span class="vip-ribbon-title">皇家 VIP 熱氣球</span>
-        <span class="vip-ribbon-timer" id="vip-ribbon-timer">180s</span>
-      </div>
-    </button>
-
     <!-- Game Juice Parabolic Flying Layer -->
     <div class="juice-layer" id="juice-layer" aria-hidden="true"></div>
 
-    <!-- Subtle Toast Container -->
-    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
-
     <!-- Bottom Dock -->
     <footer class="hud-bottom">
-      <!-- Crop Brush Bar (collapsible on mobile portrait for spacious map view) -->
-      <div class="crop-bar-wrap" id="crop-bar-wrap">
-        <button class="crop-toggle-btn glass-pill" id="btn-crop-toggle" title="展開／收合播種畫筆列" aria-label="展開或收合播種畫筆列">
-          <span data-icon="assam-tea"></span>
-          <span class="crop-toggle-label">播種</span>
-        </button>
-        <div class="crop-bar glass-pill" id="crop-bar" title="選擇作物後，按住滑鼠拖曳即可一筆掃過播種與收割"></div>
+      <!-- Contextual Pure 3D Crop Icon Bar (hidden by default; slides up when tapping empty farmland) -->
+      <div class="crop-bar-wrap contextual-hidden" id="crop-bar-wrap">
+        <div class="crop-bar glass-pill" id="crop-bar" title="選擇作物後，按住拖曳農田即可一筆掃過播種"></div>
       </div>
 
-      <!-- Main Navigation Dock (Build & Shop cleanly separated!) -->
-      <nav class="action-dock glass-pill" aria-label="主要功能選單">
-        <button class="dock-btn" id="btn-open-build">
+      <!-- Main Navigation Dock (Centered Separate Tactile 3D Icon Tiles!) -->
+      <nav class="action-dock icon-only separate-tiles" aria-label="主要功能選單">
+        <button class="dock-btn" id="btn-open-build" data-ui-icon="icon-build" title="建造建築與農田" aria-label="建造">
           <span class="dock-icon" data-icon="build"></span>
           <span class="dock-label">建造</span>
         </button>
-        <button class="dock-btn" id="btn-open-shop">
+        <button class="dock-btn" id="btn-open-shop" data-ui-icon="icon-shop" title="種子與山谷商店" aria-label="商店">
           <span class="dock-icon" data-icon="shop"></span>
           <span class="dock-label">商店</span>
         </button>
-        <button class="dock-btn" id="btn-toggle-edit">
+        <button class="dock-btn" id="btn-toggle-edit" data-ui-icon="icon-edit" title="自由佈置（移動／透視／刪除）" aria-label="佈置">
           <span class="dock-icon" data-icon="edit"></span>
           <span class="dock-label">佈置</span>
         </button>
-        <button class="dock-btn" id="btn-open-truck">
+        <button class="dock-btn" id="btn-open-truck" data-ui-icon="icon-truck" title="山谷快遞貨車訂單" aria-label="貨車">
           <span class="dock-icon" data-icon="truck"></span>
           <span class="dock-label">貨車</span>
           <span class="dock-badge hidden" id="badge-truck">0</span>
         </button>
-        <button class="dock-btn" id="btn-open-train">
+        <button class="dock-btn" id="btn-open-train" data-ui-icon="icon-train" title="復古蒸汽火車站" aria-label="火車">
           <span class="dock-icon" data-icon="train"></span>
           <span class="dock-label">火車</span>
           <span class="dock-badge hidden" id="badge-train"></span>
         </button>
-        <button class="dock-btn" id="btn-open-storage">
+        <button class="dock-btn" id="btn-open-storage" data-ui-icon="icon-storage" title="雙倉庫（糧倉／貨倉）" aria-label="倉庫">
           <span class="dock-icon" data-icon="barn"></span>
           <span class="dock-label">倉庫</span>
           <span class="dock-badge warn-dot hidden" id="badge-storage">!</span>
@@ -226,6 +273,11 @@
       <button class="cam-btn" id="btn-zoom-out" title="縮小畫面"><span data-icon="zoomOut"></span></button>
     </div>
 
+    <!-- Dev Pause Status Pill (only visible while paused via Dev panel) -->
+    <button class="dev-pause-pill glass-pill hidden" id="dev-pause-pill" title="點擊恢復遊戲（快捷鍵 P）">
+      ⏸ 遊戲已暫停 · 點擊繼續
+    </button>
+
     <!-- Collapsible Dev / Debug Panel -->
     <aside class="dev-panel glass-card hidden" id="dev-panel" aria-label="開發者測試面板">
       <div class="dev-header">
@@ -234,13 +286,28 @@
       </div>
       <div class="dev-body">
         <div class="dev-row">
-          <span class="dev-label">生產速率</span>
+          <span class="dev-label">時間控制</span>
           <div class="dev-btn-group">
+            <button class="dev-chip" id="btn-dev-pause" data-dev="toggle-pause">⏸ 暫停</button>
             <button class="dev-chip active" data-dev="speed:1">1×</button>
             <button class="dev-chip" data-dev="speed:5">5×</button>
             <button class="dev-chip" data-dev="speed:20">20×</button>
           </div>
         </div>
+
+        <div class="dev-section-label">地圖編輯與建築生成</div>
+        <div class="dev-spawn-row">
+          <select class="dev-select" id="dev-building-select" aria-label="選擇要免費放置的建築"></select>
+          <button class="dev-action dev-highlight" data-dev="free-place">自由放置</button>
+        </div>
+        <div class="dev-grid">
+          <button class="dev-action dev-highlight" data-dev="enter-multi">多選移動／刪除</button>
+          <button class="dev-action dev-highlight" data-dev="unlock-all-zones">解鎖全部地區</button>
+          <button class="dev-action" data-dev="unlock-all-crops">解鎖全部種子</button>
+          <button class="dev-action" data-dev="expand-storage">雙倉庫 +500 格</button>
+        </div>
+
+        <div class="dev-section-label">模擬與資源測試</div>
         <div class="dev-grid">
           <button class="dev-action" data-dev="instant-all">瞬間完成作物/工坊</button>
           <button class="dev-action" data-dev="add-coins">+1,000 金幣</button>
@@ -253,6 +320,13 @@
           <button class="dev-action" data-dev="level-up">跳升下一等級</button>
           <button class="dev-action dev-highlight" data-dev="jump-lv5">直達 Lv.5 嘉年華</button>
           <button class="dev-action dev-highlight" data-dev="fireworks">預覽煙花慶典</button>
+          <button class="dev-action" data-dev="toggle-clean-hud">純淨截圖模式 (H)</button>
+          <button class="dev-action" id="btn-dev-villagers" data-dev="toggle-villagers">隱藏所有居民</button>
+        </div>
+
+        <div class="dev-footer-row">
+          <button class="dev-action dev-danger" data-dev="reset-valley">重置全新開局</button>
+          <button class="dev-action" data-dev="hide-dev">隱藏 Dev 入口</button>
         </div>
       </div>
     </aside>

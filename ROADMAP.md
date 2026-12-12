@@ -42,44 +42,58 @@
 建議分 **3 批（每批 4 張）** 生成預覽：
 
 #### P1 第 1 批（基礎加工與經典茶葉 · 4 張）
-- [ ] `assets/products/fine-flour.png` — **精細小麥粉**（亞麻布袋綁麻繩、微敞袋口露出細緻雪白麵粉與金色麥穗）
-- [ ] `assets/products/black-tea-blend.png` — **特級紅茶碎**（溫潤原木小茶盤／牛皮紙茶包配深琥珀色捲曲紅茶葉與小銅匙）
-- [ ] `assets/products/earl-grey-tin.png` — **經典伯爵茶葉罐**（英倫復古墨綠燙金八角鐵茶罐＋小佛手柑與藍矢車菊點綴）
-- [ ] `assets/products/bergamot-fruit-tea.png` — **佛手柑花果茶**（透明圓肚英倫玻璃茶壺盛滿暖橙琥珀茶湯、漂浮佛手柑片與花瓣）
+- [x] `assets/products/fine-flour.png` — **精細小麥粉**（亞麻布袋綁麻繩、微敞袋口露出細緻雪白麵粉與金色麥穗）
+- [x] `assets/products/black-tea-blend.png` — **特級紅茶碎**（溫潤原木小茶盤／牛皮紙茶包配深琥珀色捲曲紅茶葉與小銅匙）
+- [x] `assets/products/earl-grey-tin.png` — **經典伯爵茶葉罐**（英倫復古墨綠燙金八角鐵茶罐＋小佛手柑與藍矢車菊點綴）
+- [x] `assets/products/bergamot-fruit-tea.png` — **佛手柑花果茶**（透明圓肚英倫玻璃茶壺盛滿暖橙琥珀茶湯、漂浮佛手柑片與花瓣）
 
 #### P1 第 2 批（牧場原料與英式茶點 · 4 張）
-- [ ] `assets/products/royal-milk-tea.png` — **皇家奶茶禮盒**（湖水綠燙金絲帶英式茶點禮盒＋骨瓷小茶杯盛香濃奶茶）
-- [ ] `assets/products/fresh-milk.png` — **新鮮牧場鮮奶**（復古英倫透明玻璃鮮奶瓶、奶油白奶蓋與麻繩小木牌）
-- [ ] `assets/products/valley-honey.png` — **山谷百花蜜**（圓滾滾六角玻璃蜂蜜罐、琥珀金蜜糖、格紋布蓋與木製蜂蜜棒）
-- [ ] `assets/products/butter-scone.png` — **牛油英式鬆餅**（金黃酥鬆英式司康餅切半、夾厚厚凝脂奶油 Clotted Cream 與紅莓果醬）
+- [x] `assets/products/royal-milk-tea.png` — **皇家奶茶禮盒**（湖水綠燙金絲帶英式茶點禮盒＋骨瓷小茶杯盛香濃奶茶）
+- [x] `assets/products/fresh-milk.png` — **新鮮牧場鮮奶**（復古英倫透明玻璃鮮奶瓶、奶油白奶蓋與麻繩小木牌）
+- [x] `assets/products/valley-honey.png` — **山谷百花蜜**（圓滾滾六角玻璃蜂蜜罐、琥珀金蜜糖、格紋布蓋與木製蜂蜜棒）
+- [x] `assets/products/butter-scone.png` — **牛油英式鬆餅**（金黃酥鬆英式司康餅切半、夾厚厚凝脂奶油 Clotted Cream 與紅莓果醬）
 
 #### P1 第 3 批（精緻烘焙與甜品 · 4 張）
-- [ ] `assets/products/strawberry-tart.png` — **士多啤梨果醬撻**（焦香酥脆迷你塔皮、香草吉士忌廉上疊滿鮮紅亮澤野莓與薄荷葉）
-- [ ] `assets/products/royal-afternoon-tea.png` — **皇家三層架下午茶**（英倫黃銅骨瓷三層下午茶點心架，擺滿司康、手指三明治與小蛋糕）
-- [ ] `assets/products/earl-grey-chocolate.png` — **伯爵茶朱古力排**（絲滑深棕手工朱古力排、局部包裝在英倫燙金牛皮紙中配乾花點綴）
-- [ ] `assets/products/bergamot-gelato.png` — **佛手柑雪糕杯**（湖水綠英式條紋紙杯盛雙球奶黃與淡柑橘色義式雪糕、插上薄脆餅與柑橘皮絲）
+- [x] `assets/products/strawberry-tart.png` — **士多啤梨果醬撻**（焦香酥脆迷你塔皮、香草吉士忌廉上疊滿鮮紅亮澤野莓與薄荷葉）
+- [x] `assets/products/royal-afternoon-tea.png` — **皇家三層架下午茶**（英倫黃銅骨瓷三層下午茶點心架，擺滿司康、手指三明治與小蛋糕）
+- [x] `assets/products/earl-grey-chocolate.png` — **伯爵茶朱古力排**（絲滑深棕手工朱古力排、局部包裝在英倫燙金牛皮紙中配乾花點綴）
+- [x] `assets/products/bergamot-gelato.png` — **佛手柑雪糕杯**（湖水綠英式條紋紙杯盛雙球奶黃與淡柑橘色義式雪糕、插上薄脆餅與柑橘皮絲）
 
 ---
 
 ### 🟠 P2：動態建築拆件（讓水車轉動、噴水池水流起來！）
 > Phase 3 引擎已實作完畢，只需生成透明去背分層貼圖並於 `manifest.js` 註冊物件格式即可自動運作！
 
-- [ ] **百年水車磨坊拆層（2 張）**：
+- [x] **百年水車磨坊拆層（2 張）**：
   - `assets/buildings/watermill-body.png`（無右側水車輪之磨坊本體）
-  - `assets/buildings/watermill-wheel.png`（獨立正側面 3D 原木水車輪，搭配引擎 `anim: 'rotate'` + `isoSkew` 透視旋轉）
-- [ ] **廣場噴水池水花動畫（1 張）**：
-  - `assets/buildings/stone-fountain-water-sheet.png`（4 格橫排透明水流噴泉 Spritesheet，疊加於 `stone-fountain.png` 之上循環流動）
+  - `assets/buildings/watermill-wheel.png`（獨立正側面 3D 原木水車輪，搭配引擎 `anim: 'rotate'` + `isoScaleX`/`isoSkew` 透視旋轉）
+- [x] **廣場噴水池水花動畫（2 張）**：
+  - `assets/buildings/stone-fountain-body.png`（無靜態水柱之石雕噴水池本體）
+  - `assets/buildings/stone-fountain-water-sheet.png`（4 格橫排透明水流噴泉 Spritesheet `1024×256`，疊加於 `stone-fountain-body.png` 之上循環流動）
 
 ---
 
 ### 🔵 P3（選配精修）：UI 細節與角色 3D 化
-- [ ] **4 款建材 3D 圖示**（`assets/materials/`）：
+- [x] **4 款建材 3D 圖示**（`assets/materials/`）：
   - `red-brick.png`（紅磚）、`timber-plank.png`（原木板）、`glass-pane.png`（玻璃窗）、`land-deed.png`（擴地契約）
-- [ ] **皇家 VIP 熱氣球 3D 貼圖**：`assets/buildings/vip-balloon.png`（英倫湖水綠＋奶油金條紋復古熱氣球，取代目前 Canvas 2D 熱氣球）
-- [ ] **角色頭像 3D 微縮立繪**（取代現有 SVG）：
+- [x] **皇家 VIP 熱氣球 3D 貼圖**：`assets/buildings/vip-balloon.png`（英倫湖水綠＋奶油金條紋復古熱氣球，取代目前 Canvas 2D 熱氣球）
+- [x] **角色頭像 3D 微縮立繪**（取代現有 SVG）：
   - `assets/characters/butler-alfred.png`（管家阿爾弗雷德）
   - `assets/characters/vip-sommelier.png`（皇家品茶師）
-- [ ] **農田建造卡片縮圖**：已可直接複用 `assets/terrain/farmland-tile.png`（可視需要於 `js/assets.js` 的 `getPreviewUrl('farmland')` 指向它）。
+- [x] **農田建造卡片縮圖**：已於 `js/assets.js` 的 `getPreviewUrl('building', 'farmland')` 直接指向 `assets/terrain/farmland-tile.png`。
+
+---
+
+### 🟣 P4（✅ 已完成）：Commercial V4 純 3D UI 框架與 HUD 小圖示（`assets/ui/`）
+> 全部 14 張純 3D 資產已切圖泛洪去背並於 `assets/buildings/manifest.js` 的 `window.EGV_UI_ASSETS` 全面啟用：
+
+- [x] **6 件 3D UI 框架組**：`ui-avatar-frame.png`（頭像雕花金框＋燕尾絲帶＋花瓣 Lv. 印章）、`ui-pill-9slice.png`（9-Slice 木金奶油膠囊）、`ui-circle-gold.png`（金色鉚釘圓徽章）、`ui-circle-sky.png`（淡藍玻璃圓徽章）、`ui-dock-tile.png`（底部按鈕金框底）、`ui-dock-tray.png`（9-Slice 暖橡木托盤）
+- [x] `assets/ui/icon-compass.png` — **目標指南針**（左下可收摺目標圓徽章）
+- [x] `assets/ui/icon-rain.png` — **細雨雨雲**（手機落雨限定 `+20%` 圓徽章＋桌面細雨圖示）
+- [x] `assets/ui/icon-coin.png` — **山谷金幣**（雙端資源條金幣圖示）
+- [x] `assets/ui/icon-ticket.png` — **沙漏加速券**（雙端資源條加速券圖示）
+- [x] `assets/ui/icon-pop.png` — **小鎮人口頭像**（雙端資源條人口圖示）
+- [x] `assets/ui/icon-sound-on.png` / `icon-sound-off.png` / `icon-settings.png` — **3D 銅製留聲機聲音開關與齒輪設定圖示**
 
 ---
 
