@@ -1,6 +1,18 @@
-# 伯爵茶山谷（Earl Grey Valley）— 美術資產與開發路線圖（P0–P3）
+# 伯爵茶山谷（Earl Grey Valley）— 美術資產與開發路線圖（P0–P6）
 
 > 本文件用於跨電腦接力開發與資產追蹤。開始新回合前請先閱讀本文件，以確保畫風、路徑規範、存檔相容性與開發進度完全一致。
+>
+> **目前總進度：P0 – P5 已全面完成（約 98%，已發佈至 GitHub Pages 並支援手機 PWA 獨立 App 安裝）**，僅餘 1 項選配 3D 場景貼圖（火車軌 3D 石拱橋）待接入。
+
+| 階段 | 主題 | 狀態 | 完成度 |
+| :--- | :--- | :---: | :---: |
+| **P0** | 核心玩法、無邊界山谷、14 座 3D 建築、列車、地形、農作物與林地 | ✅ 完成 | 100% |
+| **P1** | 12 款工坊製成品 3D 圖示（`assets/products/`） | ✅ 完成 | 100% |
+| **P2** | 動態建築拆件與柔光水花（水車旋轉＋噴水池自然水光＋6 座煙囪＋鐘樓細針） | ✅ 完成 | 100% |
+| **P3** | 4 款建材、VIP 熱氣球、4 位 3D 門口拜訪居民、4 款玩家頭像、路牌與籬笆 | ✅ 完成 | 100% |
+| **P4** | Commercial V4 純 3D UI 框架（6 件 9-Slice/圓章/橡木托盤）＋ 8 粒 3D HUD 圖示 | ✅ 完成 | 100% |
+| **P5** | Commercial V4.7 雙端排版精修、英倫弧形絲帶字體 & 全套 PWA App Icons / Manifest | ✅ 完成 | 100% |
+| **P6** | 選配最終精修（3D 火車軌石拱橋 `railway-bridge.png`） | 🟡 待接入 | 0% |
 
 ---
 
@@ -33,9 +45,9 @@
 
 ---
 
-## 三、待辦路線圖（P1 – P3）
+## 三、各階段資產與功能清單（P1 – P6）
 
-### 🟡 P1（下一站優先）：12 款工坊製成品 3D 圖示（`assets/products/`）
+### ✅ P1（已完成）：12 款工坊製成品 3D 圖示（`assets/products/`）
 > **接入方式**：確認預覽 → 去背裁切為 `160×160`（或 `192×192`）PNG → 存入 `assets/products/<id>.png` → 在 `assets/buildings/manifest.js` 的 `window.EGV_PRODUCT_ASSETS` 取消註解設為 `true`！
 > **自動生效範圍**：工坊生產頁面、貨車／火車／VIP 訂單卡片、倉庫清單、以及工坊地圖上方的「熟成收成氣泡」！
 
@@ -97,10 +109,25 @@
 
 ---
 
+### ✅ P5（已完成）：Commercial V4.7 雙端排版精修 & PWA App 化
+- [x] **全遊戲對話框 9-Slice 統一**：教學對話框（`.ftue-bubble`）、Skip 按鈕、封面卡（`.splash-card`）、覆蓋確認框、Dev 面板與所有彈窗統一套用 `panel-frame.png` / `ui-pill-9slice.png`。
+- [x] **全屏／半屏／手機三端零重疊排版**：半屏頂部資源條保持置中單行不拉橫；手機底部 6 格 Dock 鎖定正方比例置中不拉闊；FTUE 教學框與 Skip 按鈕於三端皆不遮擋頭像與資源列。
+- [x] **英倫古風弧形絲帶與等級印章**：`Earl Grey Valley` 採用 `Fraunces`（Rounded Serif）沿 3D 絲帶弧形上下置中排列；`Lv.` 採用優雅小撩草字體鎖定置中於金色花瓣印章內。
+- [x] **全場景微縮細節校準**：縮小 3D 居民與茶杯氣泡比例；收緊最小縮放（`minZoom: 1.28`，滑輪約 5 下）；實圖像素重校 6 座建築煙囪與甜品屋煙囪；重校鐘樓等距細指針；水車磨坊／噴水池改為純柔邊水霧水花；移除拱橋幾何雜線與屋頂實心黃點。
+- [x] **全套 PWA App Icons & Manifest**（`assets/icons/` + `manifest.webmanifest`）：
+  - `favicon-16x16.png`、`favicon-32x32.png`、`apple-touch-icon.png`（`180×180` 暖奶油實底 `#F2EFE3`）、`icon-192.png`、`icon-512.png`，並已接入 `index.html` 與 `manifest.webmanifest`（`display: "standalone"`），已推送至 GitHub Pages 供手機「加入主畫面」獨立啟動。
+
+---
+
+### 🟡 P6（餘下唯一選配精修）
+- [ ] `assets/terrain/railway-bridge.png` — **3D 維多利亞石拱鐵路橋**（`1024×1024` 純白底 2:1 等距 `+26.57°` 鐵軌跨溪流石拱橋，取代目前 Canvas 繪製的鐵路拱橋涵洞；生成後做 Flood-Fill 去背＋拱洞透空並接入 `js/renderer.js`）。
+
+---
+
 ## 四、換電腦接力快速指令
 
 ```bash
 git pull origin main
 ```
 拉取最新進度後，直接打開對話指示：
-> 「請先閱讀 `ROADMAP.md`，確認規則後我們直接開始 **P1 第 1 批（4 張工坊製成品 3D 圖示預覽）**！」
+> 「請先閱讀 `ROADMAP.md`，目前 P0–P5 已全部完成並上線 GitHub Pages，接下來我們繼續處理 **P6（接入 3D 火車軌石拱橋）** 或進行新一輪玩法／細節打磨！」
