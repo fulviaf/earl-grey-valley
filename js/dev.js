@@ -153,6 +153,10 @@
 
       if (cmd === 'toggle-pause') {
         setPaused(!paused);
+      } else if (cmd === 'open-tuner') {
+        panel.classList.add('hidden');
+        toggleBtn.classList.remove('active');
+        if (EGV.TUNER && EGV.TUNER.open) EGV.TUNER.open();
       } else if (cmd.indexOf('speed:') === 0) {
         const val = parseInt(cmd.split(':')[1], 10);
         state.speedMultiplier = val;

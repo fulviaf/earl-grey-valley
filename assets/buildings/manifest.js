@@ -52,6 +52,9 @@ window.EGV_TERRAIN_ASSETS = {
   'cobblestone-tile': true,
   'river-tile': true,
   'stone-bridge': true,
+  'railway-bridge': true,
+  'railway-bed': true,
+  'railway-tunnel': true,
   'farmland-tile': true,
   'deed-signpost': true,
 };

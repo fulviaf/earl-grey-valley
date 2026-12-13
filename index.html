@@ -17,6 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,SOFT,wght@9..144,100,700&display=swap" />
+  <link rel="stylesheet" href="./css/tuning.css" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
@@ -326,6 +327,7 @@
           <button class="dev-action dev-highlight" data-dev="fireworks">預覽煙花慶典</button>
           <button class="dev-action" data-dev="toggle-clean-hud">純淨截圖模式 (H)</button>
           <button class="dev-action" id="btn-dev-villagers" data-dev="toggle-villagers">隱藏所有居民</button>
+          <button class="dev-action dev-highlight" id="btn-dev-tuner" data-dev="open-tuner">🎛️ 視覺微調器</button>
         </div>
 
         <div class="dev-footer-row">
@@ -357,6 +359,7 @@
 
   <!-- Scripts (Classic defer order: 100% file:// & GitHub Pages compatible) -->
   <script defer src="./assets/buildings/manifest.js"></script>
+  <script defer src="./data/visual-tuning.js"></script>
   <script defer src="./data/game-data.js"></script>
   <script defer src="./js/icons.js"></script>
   <script defer src="./js/assets.js"></script>
@@ -372,6 +375,7 @@
   <script defer src="./js/ui.js"></script>
   <script defer src="./js/storage.js"></script>
   <script defer src="./js/dev.js"></script>
+  <script defer src="./js/tuner.js"></script>
   <script defer src="./js/main.js"></script>
 </body>
 </html>

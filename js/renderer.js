@@ -66,8 +66,12 @@
   }
 
   function getEffectiveMinZoom() {
+    const tCam = (global.EGV_TUNING && global.EGV_TUNING.camera) || {};
+    const cfgMin = tCam.minZoom != null ? tCam.minZoom : camera.minZoom;
+    camera.minZoom = cfgMin;
+    if (tCam.maxZoom != null) camera.maxZoom = tCam.maxZoom;
     // Guarantee viewport stays 100% inside the seamless extended valley apron even on wide monitors
-    return Math.max(camera.minZoom, (width || 1280) / 1860, (height || 720) / 1060);
+    return Math.max(cfgMin, (width || 1280) / 1860, (height || 720) / 1060);
   }
 
   function clampCamera() {
@@ -333,10 +337,11 @@
       for (let gx = vis.minX; gx <= vis.maxX; gx++) {
         const insidePlayable = gx >= 0 && gx < gw && gy >= 4 && gy < gh;
         if (insidePlayable) continue;
-        // Keep railway corridor, station/depot footprint, and extended creek clear of trees
+        // Keep railway corridor, shifted station/depot footprint, tunnel hill, and full north-south creek clear of trees
         if (gy >= 1 && gy <= 3) continue;
-        if (gx >= 8 && gx <= 17 && gy >= -2 && gy <= 3) continue;
-        if (gx === EGV.DATA.RIVER_X && gy >= 2) continue;
+        if (gx >= 5 && gx <= 16 && gy >= -2 && gy <= 3) continue;
+        if (gx >= -4 && gx <= 1 && gy >= 0 && gy <= 4) continue;
+        if (gx === EGV.DATA.RIVER_X) continue;
 
         const pt = gridToScreen(gx, gy);
         if (!isPointVisible(pt.x, pt.y, cullPad)) continue;
@@ -438,27 +443,59 @@
       }
     }
 
-    // 0b. Option 3A: Extend sparkling creek smoothly north from gy=4 through gy=3 into the railway culvert arch (gx=15)
+    // 0b. Continuous North-South Creek flowing smoothly from northern horizon (vis.minY) under the railway bridge into gy >= 4
     const riverTex = EGV.ASSETS.getTerrainImage('river-tile');
     const cTileW = TILE_W * z;
     const cTileH = TILE_H * z;
-    [3.0, 2.58].forEach(function (rgy) {
+    const northStartY = Math.min(2, Math.floor(vis.minY) - 1);
+    for (let rgy = northStartY; rgy <= 3; rgy++) {
       const rpt = gridToScreen(EGV.DATA.RIVER_X, rgy);
+      if (!isPointVisible(rpt.x, rpt.y + cTileH * 0.5, cullPad)) continue;
       if (riverTex) {
-        drawClippedDiamondTile(rpt.x, rpt.y, cTileW + 1, cTileH + 1, riverTex);
+        drawClippedDiamondTile(rpt.x, rpt.y, cTileW + 1.2, cTileH + 1.2, riverTex);
       } else {
         drawDiamond(rpt.x, rpt.y, cTileW + 0.8, cTileH + 0.8, '#6EBABA', null);
       }
-      // Subtle animated water shimmer emerging from the railway culvert
       drawSoftRiverShimmer(rpt.x, rpt.y, cTileW, cTileH, z, rgy * 2.1);
-    });
+    }
 
-    // #2: Continuous Edge-to-Edge 3D Miniature Railway (Ballast, Gravel, Wooden Sleepers & Steel Rails 100% synced!)
-    const trackY = 2.42;
-    const railMinX = Math.floor(vis.minX) - 2;
+    // #2: Continuous 3D Miniature Railway emerging from the NW stone tunnel portal & crossing the low stone bridge!
+    const T = global.EGV_TUNING || {};
+    const tRls = T.rails || {};
+    const trackY = tRls.trackY != null ? tRls.trackY : 2.42;
+    const tunnelImg = EGV.ASSETS && EGV.ASSETS.getTerrainImage ? EGV.ASSETS.getTerrainImage('railway-tunnel') : null;
+    const tunnelMasked = tunnelImg ? getTunnelGrassMasked(tunnelImg) : null;
+    const railBridgeImg = EGV.ASSETS && EGV.ASSETS.getTerrainImage ? EGV.ASSETS.getTerrainImage('railway-bridge') : null;
+    const railBedImg = EGV.ASSETS && EGV.ASSETS.getTerrainImage ? EGV.ASSETS.getTerrainImage('railway-bed') : null;
+    // Extend tracks cleanly inside the dark tunnel mouth (live-tuned via EGV_TUNING.rails.minGx)
+    const railMinX = tunnelMasked ? (tRls.minGx != null ? tRls.minGx : -0.55) : (Math.floor(vis.minX) - 2);
     const railMaxX = Math.ceil(vis.maxX) + 2;
-    const startPt = gridToScreen(railMinX, trackY);
-    const endPt = gridToScreen(railMaxX, trackY);
+    const rx = EGV.DATA.RIVER_X;
+    const bridgeStartGx = rx - 0.45;
+    const bridgeEndGx = rx + 0.84;
+
+    const tTun = T.tunnel || {};
+    const tBrg = T.bridge || {};
+    const tBed = T.railBed || {};
+    const tTrn = T.train || {};
+    const tSta = T.stations || {};
+    const tChm = T.chimneys || {};
+
+    // Draw NW Stone Hillside Railway Tunnel ONCE below the tracks & train (grass-feathered bottom edges)
+    let tunnelRect = null;
+    if (tunnelMasked) {
+      const exitPt = gridToScreen(tTun.exitGx != null ? tTun.exitGx : 0.25, trackY);
+      const tnw = TILE_W * (tTun.scale != null ? tTun.scale : 4.44) * z;
+      const tnh = tnw * (tunnelImg.naturalHeight / tunnelImg.naturalWidth);
+      tunnelRect = {
+        x: exitPt.x - tnw * (tTun.anchorX != null ? tTun.anchorX : 0.72),
+        y: exitPt.y - tnh * (tTun.anchorY != null ? tTun.anchorY : 0.73),
+        w: tnw,
+        h: tnh,
+      };
+      ctx.drawImage(tunnelMasked, tunnelRect.x, tunnelRect.y, tunnelRect.w, tunnelRect.h);
+    }
+
     ctx.save();
     ctx.lineCap = 'butt';
 
@@ -466,86 +503,181 @@
       return 'rgba(' + r + ',' + g + ',' + b + ',' + maxA + ')';
     }
 
-    // 1a. Soft grass-to-ballast feathered earth/moss verge so embankment merges organically into meadow
-    ctx.strokeStyle = makeTrackFadeGrad(122, 134, 108, 0.42);
-    ctx.lineWidth = 25 * z;
-    ctx.beginPath();
-    ctx.moveTo(startPt.x, startPt.y + 0.5 * z);
-    ctx.lineTo(endPt.x, endPt.y + 0.5 * z);
-    ctx.stroke();
+    function makeSegmentFadeGrad(sPt, ePt, r, g, b, maxA, fadeStart, fadeEnd) {
+      if (!fadeStart && !fadeEnd) return 'rgba(' + r + ',' + g + ',' + b + ',' + maxA + ')';
+      const grad = ctx.createLinearGradient(sPt.x, sPt.y, ePt.x, ePt.y);
+      const dist = Math.hypot(ePt.x - sPt.x, ePt.y - sPt.y) || 1;
+      const fLen = Math.min(0.42, (30 * z) / dist);
+      if (fadeStart) {
+        grad.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+        grad.addColorStop(fLen, 'rgba(' + r + ',' + g + ',' + b + ',' + maxA + ')');
+      } else {
+        grad.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',' + maxA + ')');
+      }
+      if (fadeEnd) {
+        grad.addColorStop(1 - fLen, 'rgba(' + r + ',' + g + ',' + b + ',' + maxA + ')');
+        grad.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+      } else {
+        grad.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',' + maxA + ')');
+      }
+      return grad;
+    }
 
-    // 1b. Shaded lower-left embankment bevel (gives raised 3D ballast bed thickness)
-    ctx.strokeStyle = makeTrackFadeGrad(116, 104, 88, 0.65);
-    ctx.lineWidth = 19 * z;
-    ctx.beginPath();
-    ctx.moveTo(startPt.x - 1.2 * z, startPt.y + 1.8 * z);
-    ctx.lineTo(endPt.x - 1.2 * z, endPt.y + 1.8 * z);
-    ctx.stroke();
+    if (railBedImg) {
+      // 3D Stone-Walled Gravel Railway Bed tiled seamlessly pillar-to-pillar from tunnel portal to SE edge!
+      const bridgeCenterGx = rx + (tBrg.centerOffsetGx != null ? tBrg.centerOffsetGx : 0.06);
+      const bedW = (tBed.width != null ? tBed.width : 94) * z;
+      const bedH = bedW * (railBedImg.naturalHeight / railBedImg.naturalWidth) * (tBed.scaleY != null ? tBed.scaleY : 0.9166);
+      const bedStepGx = tBed.stepGx != null ? tBed.stepGx : 1.686;
+      const bedAx = tBed.anchorX != null ? tBed.anchorX : 0.465;
+      const bedAy = tBed.anchorY != null ? tBed.anchorY : 0.415;
+      const minBedGx = tunnelMasked ? 0.08 : (railMinX - 1);
+      const kMin = Math.ceil((minBedGx - bridgeCenterGx) / bedStepGx);
+      const kMax = Math.ceil((railMaxX + 1.5 - bridgeCenterGx) / bedStepGx);
 
-    // 1c. Main warm British limestone/granite crushed-stone ballast bed
-    ctx.strokeStyle = makeTrackFadeGrad(183, 173, 160, 1.0);
-    ctx.lineWidth = 15.5 * z;
-    ctx.beginPath();
-    ctx.moveTo(startPt.x, startPt.y);
-    ctx.lineTo(endPt.x, endPt.y);
-    ctx.stroke();
+      for (let k = kMin; k <= kMax; k++) {
+        if (k === 0 && railBridgeImg) {
+          // Draw the 3D Stone Arch Bridge in its exact calibrated slot spanning the creek!
+          const deckPt = gridToScreen(bridgeCenterGx, trackY);
+          const bw = (tBrg.width != null ? tBrg.width : 104) * z;
+          const bh = bw * (railBridgeImg.naturalHeight / railBridgeImg.naturalWidth) * (tBrg.scaleY != null ? tBrg.scaleY : 0.9524);
+          const bx = deckPt.x - bw * (tBrg.anchorX != null ? tBrg.anchorX : 0.420);
+          const by = deckPt.y - bh * (tBrg.anchorY != null ? tBrg.anchorY : 0.425);
 
-    // 1d. Sunlit upper-right ballast shoulder highlight
-    ctx.strokeStyle = makeTrackFadeGrad(218, 210, 198, 0.52);
-    ctx.lineWidth = 6.5 * z;
-    ctx.beginPath();
-    ctx.moveTo(startPt.x + 2.2 * z, startPt.y - 3.6 * z);
-    ctx.lineTo(endPt.x + 2.2 * z, endPt.y - 3.6 * z);
-    ctx.stroke();
+          const waterPt = gridToScreen(rx + 0.5, trackY + 0.52);
+          const shGrad = ctx.createRadialGradient(waterPt.x, waterPt.y, 2 * z, waterPt.x, waterPt.y, 19 * z);
+          shGrad.addColorStop(0, 'rgba(18, 34, 38, 0.30)');
+          shGrad.addColorStop(1, 'rgba(18, 34, 38, 0)');
+          ctx.fillStyle = shGrad;
+          ctx.beginPath();
+          ctx.ellipse(waterPt.x, waterPt.y, 19 * z, 8.5 * z, -0.45, 0, Math.PI * 2);
+          ctx.fill();
 
-    // 1e. Deterministic crushed-stone gravel pebbles across full visible railway span
-    const gravelStart = Math.floor(railMinX * 6);
-    const gravelEnd = Math.ceil(railMaxX * 6);
-    for (let gIdx = gravelStart; gIdx <= gravelEnd; gIdx++) {
-      const gt = gIdx / 6;
-      const hash = Math.sin(gIdx * 127.1 + 311.7) * 43758.5453;
-      const frac = hash - Math.floor(hash);
-      const hash2 = Math.sin(gIdx * 269.5 + 183.3) * 43758.5453;
-      const frac2 = hash2 - Math.floor(hash2);
-      const gyOff = (frac - 0.5) * 0.44;
-      const gp = gridToScreen(gt, trackY + gyOff);
-      ctx.fillStyle = frac2 > 0.5
-        ? 'rgba(235, 228, 216, 0.58)'
-        : 'rgba(98, 88, 76, 0.45)';
-      ctx.beginPath();
-      ctx.ellipse(gp.x, gp.y, (1.1 + frac2 * 1.1) * z, (0.65 + frac * 0.55) * z, 0.46, 0, Math.PI * 2);
-      ctx.fill();
+          ctx.drawImage(railBridgeImg, bx, by, bw, bh);
+          continue;
+        }
+        const segGx = bridgeCenterGx + k * bedStepGx;
+        const segPt = gridToScreen(segGx, trackY);
+        if (!isPointVisible(segPt.x, segPt.y, bedW * 1.2)) continue;
+        ctx.drawImage(railBedImg, segPt.x - bedW * bedAx, segPt.y - bedH * bedAy, bedW, bedH);
+      }
+    } else {
+      // Split ballast segments with soft alpha fade at tunnel entry AND both stone bridge approaches (2D fallback)
+      const ballastSegments = railBridgeImg
+        ? [
+            { a: railMinX, b: bridgeStartGx + 0.25, fadeStart: !!tunnelMasked, fadeEnd: true },
+            { a: bridgeEndGx - 0.25, b: railMaxX, fadeStart: true, fadeEnd: false },
+          ]
+        : [{ a: railMinX, b: railMaxX, fadeStart: !!tunnelMasked, fadeEnd: false }];
+
+      ballastSegments.forEach(function (seg) {
+        if (seg.b <= seg.a) return;
+        const sPt = gridToScreen(seg.a, trackY);
+        const ePt = gridToScreen(seg.b, trackY);
+
+        ctx.strokeStyle = makeSegmentFadeGrad(sPt, ePt, 122, 134, 108, 0.42, seg.fadeStart, seg.fadeEnd);
+        ctx.lineWidth = 25 * z;
+        ctx.beginPath();
+        ctx.moveTo(sPt.x, sPt.y + 0.5 * z);
+        ctx.lineTo(ePt.x, ePt.y + 0.5 * z);
+        ctx.stroke();
+
+        ctx.strokeStyle = makeSegmentFadeGrad(sPt, ePt, 116, 104, 88, 0.65, seg.fadeStart, seg.fadeEnd);
+        ctx.lineWidth = 19 * z;
+        ctx.beginPath();
+        ctx.moveTo(sPt.x - 1.2 * z, sPt.y + 1.8 * z);
+        ctx.lineTo(ePt.x - 1.2 * z, ePt.y + 1.8 * z);
+        ctx.stroke();
+
+        ctx.strokeStyle = makeSegmentFadeGrad(sPt, ePt, 183, 173, 160, 1.0, seg.fadeStart, seg.fadeEnd);
+        ctx.lineWidth = 15.5 * z;
+        ctx.beginPath();
+        ctx.moveTo(sPt.x, sPt.y);
+        ctx.lineTo(ePt.x, ePt.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = makeSegmentFadeGrad(sPt, ePt, 218, 210, 198, 0.52, seg.fadeStart, seg.fadeEnd);
+        ctx.lineWidth = 6.5 * z;
+        ctx.beginPath();
+        ctx.moveTo(sPt.x + 2.2 * z, sPt.y - 3.6 * z);
+        ctx.lineTo(ePt.x + 2.2 * z, ePt.y - 3.6 * z);
+        ctx.stroke();
+      });
+
+      const gravelStart = Math.floor(railMinX * 6);
+      const gravelEnd = Math.ceil(railMaxX * 6);
+      for (let gIdx = gravelStart; gIdx <= gravelEnd; gIdx++) {
+        const gt = gIdx / 6;
+        if (tunnelMasked && gt < 0.05) continue;
+        if (railBridgeImg && gt > bridgeStartGx - 0.1 && gt < bridgeEndGx + 0.1) continue;
+        const hash = Math.sin(gIdx * 127.1 + 311.7) * 43758.5453;
+        const frac = hash - Math.floor(hash);
+        const hash2 = Math.sin(gIdx * 269.5 + 183.3) * 43758.5453;
+        const frac2 = hash2 - Math.floor(hash2);
+        const gyOff = (frac - 0.5) * 0.44;
+        const gp = gridToScreen(gt, trackY + gyOff);
+        ctx.fillStyle = frac2 > 0.5
+          ? 'rgba(235, 228, 216, 0.58)'
+          : 'rgba(98, 88, 76, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(gp.x, gp.y, (1.1 + frac2 * 1.1) * z, (0.65 + frac * 0.55) * z, 0.46, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (railBridgeImg) {
+        const deckPt = gridToScreen(rx + 0.06, trackY);
+        const bw = 104 * z;
+        const bh = bw * (railBridgeImg.naturalHeight / railBridgeImg.naturalWidth) * 0.9524;
+        const bx = deckPt.x - bw * 0.420;
+        const by = deckPt.y - bh * 0.425;
+
+        ctx.save();
+        const waterPt = gridToScreen(rx + 0.5, trackY + 0.52);
+        const shGrad = ctx.createRadialGradient(waterPt.x, waterPt.y, 2 * z, waterPt.x, waterPt.y, 19 * z);
+        shGrad.addColorStop(0, 'rgba(18, 34, 38, 0.30)');
+        shGrad.addColorStop(1, 'rgba(18, 34, 38, 0)');
+        ctx.fillStyle = shGrad;
+        ctx.beginPath();
+        ctx.ellipse(waterPt.x, waterPt.y, 19 * z, 8.5 * z, -0.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.drawImage(railBridgeImg, bx, by, bw, bh);
+        ctx.restore();
+      }
     }
 
     // 1f. 3D Wooden Sleepers (ties) continuously aligned across the entire visible railway span!
-    const tieStart = Math.floor(railMinX / 0.36) * 0.36;
-    for (let t = tieStart; t <= railMaxX; t += 0.36) {
-      const p1 = gridToScreen(t, trackY - 0.22);
-      const p2 = gridToScreen(t, trackY + 0.22);
+    const tieStep = Math.max(0.14, tRls.tieStep != null ? tRls.tieStep : 0.36);
+    const tieHalfLen = tRls.tieHalfLen != null ? tRls.tieHalfLen : 0.22;
+    const tieW = tRls.tieWidth != null ? tRls.tieWidth : 2.4;
+    const tieStart = Math.floor(railMinX / tieStep) * tieStep;
+    for (let t = tieStart; t <= railMaxX; t += tieStep) {
+      const p1 = gridToScreen(t, trackY - tieHalfLen);
+      const p2 = gridToScreen(t, trackY + tieHalfLen);
       // Grounded sleeper contact shadow
       ctx.strokeStyle = 'rgba(34, 28, 22, 0.30)';
-      ctx.lineWidth = 3.2 * z;
+      ctx.lineWidth = (tieW + 0.8) * z;
       ctx.beginPath();
       ctx.moveTo(p1.x + 0.6 * z, p1.y + 2.1 * z);
       ctx.lineTo(p2.x + 0.6 * z, p2.y + 2.1 * z);
       ctx.stroke();
       // Shaded 3D wood side thickness
       ctx.strokeStyle = '#564232';
-      ctx.lineWidth = 2.8 * z;
+      ctx.lineWidth = (tieW + 0.4) * z;
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y + 1.25 * z);
       ctx.lineTo(p2.x, p2.y + 1.25 * z);
       ctx.stroke();
       // Sunlit weathered oak top face
       ctx.strokeStyle = '#7E644F';
-      ctx.lineWidth = 2.4 * z;
+      ctx.lineWidth = tieW * z;
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
       // Subtle top-edge wood highlight
       ctx.strokeStyle = 'rgba(182, 156, 130, 0.42)';
-      ctx.lineWidth = 0.8 * z;
+      ctx.lineWidth = Math.max(0.5, tieW * 0.33) * z;
       ctx.beginPath();
       ctx.moveTo(p1.x + 0.3 * z, p1.y - 0.5 * z);
       ctx.lineTo(p2.x + 0.3 * z, p2.y - 0.5 * z);
@@ -553,36 +685,36 @@
     }
 
     // 1g. Twin 3D Steel Rails spanning continuously edge-to-edge
-    [trackY - 0.12, trackY + 0.12].forEach(function (ry) {
+    const railGauge = tRls.gauge != null ? tRls.gauge : 0.12;
+    const railW = tRls.railWidth != null ? tRls.railWidth : 2.1;
+    [trackY - railGauge, trackY + railGauge].forEach(function (ry) {
       const a = gridToScreen(railMinX, ry);
       const b = gridToScreen(railMaxX, ry);
       // Rail base / web shadow onto sleepers
       ctx.strokeStyle = makeTrackFadeGrad(28, 34, 36, 0.46);
-      ctx.lineWidth = 2.4 * z;
+      ctx.lineWidth = (railW + 0.3) * z;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y + 1.15 * z);
       ctx.lineTo(b.x, b.y + 1.15 * z);
       ctx.stroke();
       // Steel rail profile body
       ctx.strokeStyle = makeTrackFadeGrad(82, 94, 98, 1.0);
-      ctx.lineWidth = 2.1 * z;
+      ctx.lineWidth = railW * z;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
       // Top sunlit brushed-steel specular glint
       ctx.strokeStyle = makeTrackFadeGrad(208, 218, 222, 0.78);
-      ctx.lineWidth = 0.85 * z;
+      ctx.lineWidth = Math.max(0.45, railW * 0.4) * z;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y - 0.65 * z);
       ctx.lineTo(b.x, b.y - 0.65 * z);
       ctx.stroke();
     });
 
-    // 1h. 3D British Stone Railway Culvert Arch (Option 3A) — exact bank-aligned geometry
-    // River spans gx=15.0..16.0; left pier sits solidly on left grass bank (14.66..15.00),
-    // right pier sits symmetrically on right grass bank (16.00..16.34), arch spans full water width (15.00..16.00).
-    (function drawRailwayCulvert() {
+    // 1h. Fallback procedural Stone Railway Culvert Arch (only if 3D railway-bridge.png is not loaded)
+    if (!railBridgeImg) (function drawRailwayCulvert() {
       const rx = EGV.DATA.RIVER_X;
       const baseGy = 2.98;
       const railEdgeGy = trackY + 0.16; // top stone parapet meets south ballast edge cleanly
@@ -727,51 +859,67 @@
     })();
     ctx.restore();
 
-    // 2. Vintage British Train Station — Native 2:1 isometric miniature (gentle scaleY=0.90 aligns stone platform parallel to -26.57° rails!)
+    // 2. Vintage British Train Station (live-tuned via EGV_TUNING.stations)
     const stationImg = EGV.ASSETS.getBuildingImage('train-station');
-    const stCenter = gridToScreen(10.05, 1.33);
+    const stGx = tSta.stationGx != null ? tSta.stationGx : 7.85;
+    const stGy = tSta.stationGy != null ? tSta.stationGy : 1.33;
+    const stSc = tSta.stationScale != null ? tSta.stationScale : 1.0;
+    const stDy = stGy - 1.33;
+    const stCenter = gridToScreen(stGx, stGy);
 
     // Unified two-layer grounded contact shadow beneath the station's 1:1 isometric stone platform
-    const stBaseTop = gridToScreen(8.80, -0.33);
-    drawDiamond(stBaseTop.x + 8 * z, stBaseTop.y + 4 * z, TILE_W * 2.50 * z, TILE_H * 2.50 * z, 'rgba(26, 38, 30, 0.15)', null);
-    drawDiamond(stBaseTop.x, stBaseTop.y + 1.5 * z, TILE_W * 2.42 * z, TILE_H * 2.42 * z, 'rgba(22, 32, 25, 0.28)', null);
+    const stBaseTop = gridToScreen(stGx - 1.25 * stSc, -0.33 + stDy);
+    drawDiamond(stBaseTop.x + 8 * z, stBaseTop.y + 4 * z, TILE_W * 2.50 * stSc * z, TILE_H * 2.50 * stSc * z, 'rgba(26, 38, 30, 0.15)', null);
+    drawDiamond(stBaseTop.x, stBaseTop.y + 1.5 * z, TILE_W * 2.42 * stSc * z, TILE_H * 2.42 * stSc * z, 'rgba(22, 32, 25, 0.28)', null);
 
     if (stationImg) {
-      const tw = TILE_W * 2.50 * z;
+      const tw = TILE_W * 2.50 * stSc * z;
       const th = tw * (stationImg.naturalHeight / stationImg.naturalWidth);
-      const stTip = gridToScreen(11.30, 2.13);
+      const stTip = gridToScreen(stGx + 1.25 * stSc, 2.13 + stDy);
       const stX = stTip.x - tw * 0.50;
       const stY = stTip.y - th + 3 * z;
       ctx.drawImage(stationImg, stX, stY, tw, th);
 
-      // Pixel-verified train-station.png brick chimney (x = 67.5%, y = 3.5%)
-      drawChimneySmoke(stX + tw * 0.675, stY + th * 0.035, 3, z, '250, 248, 245');
+      // Live-tuned train-station.png brick chimney
+      drawChimneySmoke(
+        stX + tw * (tChm.trainStationX != null ? tChm.trainStationX : 0.675),
+        stY + th * (tChm.trainStationY != null ? tChm.trainStationY : 0.035),
+        3, z, '250, 248, 245'
+      );
     } else {
-      const stW = TILE_W * 2.1 * z;
-      const stH = TILE_H * 1.05 * z;
+      const stW = TILE_W * 2.1 * stSc * z;
+      const stH = TILE_H * 1.05 * stSc * z;
       drawIsoBox(stCenter.x, stCenter.y + 8 * z, stW, stH, 16 * z, '#FAF8F5', '#EDE6DB', '#DDD4C6');
       drawPitchedRoof(stCenter.x, stCenter.y - 8 * z, stW * 1.05, stH * 1.05, 16 * z, '#66CCCC', '#4E9E9E', '#D4AF37');
     }
 
-    // 3. Valley Express Truck Depot — Native 2:1 isometric miniature (gentle scaleY=0.90 + flush trackside setback!)
-    const trPt = gridToScreen(14.55, 0.86);
+    // 3. Valley Express Truck Depot (live-tuned via EGV_TUNING.stations)
+    const trGx = tSta.truckGx != null ? tSta.truckGx : 12.35;
+    const trGy = tSta.truckGy != null ? tSta.truckGy : 0.86;
+    const trSc = tSta.truckScale != null ? tSta.truckScale : 1.0;
+    const trDy = trGy - 0.86;
+    const trPt = gridToScreen(trGx, trGy);
     const truckImg = EGV.ASSETS.getBuildingImage('truck-depot');
     if (truckImg) {
-      const tw = TILE_W * 2.24 * z;
+      const tw = TILE_W * 2.24 * trSc * z;
       const th = tw * (truckImg.naturalHeight / truckImg.naturalWidth);
-      const trBaseTop = gridToScreen(13.45, -0.14);
-      const trTip = gridToScreen(15.65, 2.06);
+      const trBaseTop = gridToScreen(trGx - 1.10 * trSc, -0.14 + trDy);
+      const trTip = gridToScreen(trGx + 1.10 * trSc, 2.06 + trDy);
 
       // Soft two-layer isometric diamond ground shadow hugging the timber-framed courtyard
-      drawDiamond(trBaseTop.x + 8 * z, trBaseTop.y + 4 * z, TILE_W * 2.24 * z, TILE_H * 2.24 * z, 'rgba(24, 34, 26, 0.15)', null);
-      drawDiamond(trBaseTop.x, trBaseTop.y + 1.5 * z, TILE_W * 2.16 * z, TILE_H * 2.16 * z, 'rgba(20, 30, 22, 0.26)', null);
+      drawDiamond(trBaseTop.x + 8 * z, trBaseTop.y + 4 * z, TILE_W * 2.24 * trSc * z, TILE_H * 2.24 * trSc * z, 'rgba(24, 34, 26, 0.15)', null);
+      drawDiamond(trBaseTop.x, trBaseTop.y + 1.5 * z, TILE_W * 2.16 * trSc * z, TILE_H * 2.16 * trSc * z, 'rgba(20, 30, 22, 0.26)', null);
 
       const trX = trTip.x - tw * 0.50;
       const trY = trTip.y - th + 3 * z;
       ctx.drawImage(truckImg, trX, trY, tw, th);
 
-      // Pixel-verified truck-depot.png brick chimney (x = 40.5%, y = 4.5%)
-      drawChimneySmoke(trX + tw * 0.405, trY + th * 0.045, 2, z, '250, 248, 245');
+      // Live-tuned truck-depot.png brick chimney
+      drawChimneySmoke(
+        trX + tw * (tChm.truckDepotX != null ? tChm.truckDepotX : 0.405),
+        trY + th * (tChm.truckDepotY != null ? tChm.truckDepotY : 0.045),
+        2, z, '250, 248, 245'
+      );
     } else {
       ctx.fillStyle = 'rgba(28, 40, 32, 0.26)';
       ctx.beginPath();
@@ -781,10 +929,14 @@
       drawPitchedRoof(trPt.x, trPt.y - 10 * z, TILE_W * 1.25 * z, TILE_H * 0.95 * z, 11 * z, '#C87D65', '#A55E49', '#FAF8F5');
       drawIsoBox(trPt.x - 14 * z, trPt.y + 18 * z, 28 * z, 14 * z, 11 * z, '#FAF8F5', '#66CCCC', '#45A9A9');
     }
+    const tTag = (global.EGV_TUNING && global.EGV_TUNING.tags) || {};
+    const truckTagOffY = tTag.truckTagOffY != null ? tTag.truckTagOffY : 86;
+    const trainTagOffY = tTag.trainTagOffY != null ? tTag.trainTagOffY : 108;
+
     // Restrained Royal Parchment floating tag positioned proportionally right above the depot roof peak (#2)
     deferredTags.push({
       x: trPt.x + 4 * z,
-      y: trPt.y - 86 * z,
+      y: trPt.y - truckTagOffY * z,
       label: '山谷快遞貨車',
       accent: '#C87D65',
       iconKind: 'truck',
@@ -792,18 +944,43 @@
     });
     hitRegions.truckDepot = { x: trPt.x, y: trPt.y - 12 * z, r: Math.max(40, 50 * z) };
 
-    // 4. Animated Vintage Steam Train gliding flush IN FRONT of the aligned station platform along trackY = 2.42
+    // 4. Animated Vintage Steam Train gliding smoothly OUT of the NW stone tunnel portal along trackY = 2.42
+    //    Left-Arch Open-Top Clip: traces ONLY the front-facing left stone jamb & arch crown (~12:30),
+    //    then opens diagonally up-right to y=0 so the rear right jamb NEVER clips exiting carriage roofs!
     const trainOffset = state.train.status === 'arrived'
-      ? (1 - state.train.progress) * -12
-      : (1 - state.train.progress) * 14;
-    const trainGx = 11.35 + trainOffset;
-    if (trainGx > -4 && trainGx < 25) {
-      drawSteamTrain(state, trainGx, trackY, z, state.train.isCarnival);
+      ? (1 - state.train.progress) * -11.5
+      : (1 - state.train.progress) * 15;
+    const trainGx = (tTrn.stopGx != null ? tTrn.stopGx : 9.15) + trainOffset;
+    if (trainGx > -5 && trainGx < 25) {
+      if (tunnelRect) {
+        const tx = tunnelRect.x;
+        const ty = tunnelRect.y;
+        const tw = tunnelRect.w;
+        const th = tunnelRect.h;
+        const leftX = tx + tw * (tTun.clipLeftX != null ? tTun.clipLeftX : 0.548);
+        const crownX = tx + tw * (tTun.clipCrownX != null ? tTun.clipCrownX : 0.625);
+        const crownY = ty + th * (tTun.clipCrownY != null ? tTun.clipCrownY : 0.415);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(leftX, ty + th * 0.72);
+        ctx.quadraticCurveTo(leftX - tw * 0.003, ty + th * 0.435, crownX, crownY);
+        ctx.lineTo(crownX + Math.max(0, crownY) * 0.55 + tw * 0.08, -200);
+        ctx.lineTo(width + 4000, -200);
+        ctx.lineTo(width + 4000, height + 4000);
+        ctx.lineTo(tx + tw * 0.52, height + 4000);
+        ctx.lineTo(tx + tw * 0.52, ty + th * 0.88);
+        ctx.closePath();
+        ctx.clip();
+        drawSteamTrain(state, trainGx, trackY, z, state.train.isCarnival);
+        ctx.restore();
+      } else {
+        drawSteamTrain(state, trainGx, trackY, z, state.train.isCarnival);
+      }
     }
 
     deferredTags.push({
       x: stCenter.x + 4 * z,
-      y: stCenter.y - 108 * z,
+      y: stCenter.y - trainTagOffY * z,
       label: state.train.isCarnival ? '嘉年華專列站' : '蒸汽火車站',
       accent: '#45A9A9',
       iconKind: 'train',
@@ -822,33 +999,40 @@
 
     // 3 cargo carriages behind + 1 vintage British racing-green & gold locomotive in front
     // Use calibrated buffer-to-buffer spacing when 3D train sprites are loaded (falls back to 1.42 for procedural boxes)
+    const tTrn = (global.EGV_TUNING && global.EGV_TUNING.train) || {};
+    const gap1 = tTrn.gap1 != null ? tTrn.gap1 : 1.72;
+    const gapN = tTrn.gapN != null ? tTrn.gapN : 1.51;
+    const locoBaseW = tTrn.locoW != null ? tTrn.locoW : 74.8;
+    const carBaseW = tTrn.carW != null ? tTrn.carW : 66.3;
+    const rOffX = tTrn.railOffX != null ? tTrn.railOffX : -3.0;
+    const rOffY = tTrn.railOffY != null ? tTrn.railOffY : 1.4;
+
     const has3dTrain = !!(locoImg && carImg);
     for (let i = 3; i >= 0; i--) {
       const cxGx = has3dTrain
-        ? (i === 0 ? headGx : headGx - (2.02 + (i - 1) * 1.78))
+        ? (i === 0 ? headGx : headGx - (gap1 + (i - 1) * gapN))
         : (headGx - i * 1.42);
       if (cxGx < -3 || cxGx > 23) continue;
       const p = gridToScreen(cxGx, gy);
       const isLoco = i === 0;
 
       if (isLoco && locoImg) {
-        // Two-layer soft grounded shadow aligned precisely along the 2:1 rail angle (atan(0.5) ≈ 0.4636 rad)
+        const sRat = locoBaseW / 74.8;
         ctx.save();
         ctx.fillStyle = 'rgba(24, 34, 28, 0.13)';
         ctx.beginPath();
-        ctx.ellipse(p.x + 2.5 * z, p.y + 3.5 * z, 40 * z, 14 * z, 0.4636, 0, Math.PI * 2);
+        ctx.ellipse(p.x + 2.0 * z, p.y + 3.0 * z, 34 * sRat * z, 12 * sRat * z, 0.4636, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = 'rgba(20, 28, 25, 0.26)';
         ctx.beginPath();
-        ctx.ellipse(p.x - 1 * z, p.y + 2 * z, 31 * z, 8 * z, 0.4636, 0, Math.PI * 2);
+        ctx.ellipse(p.x - 0.8 * z, p.y + 1.8 * z, 26.5 * sRat * z, 6.8 * sRat * z, 0.4636, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
-        // Anchor measured front-wheelbase midpoint (0.474, 0.853) directly onto the front rail (gy + 0.12)
-        const tw = 88 * z;
+        const tw = locoBaseW * z;
         const th = tw * (locoImg.naturalHeight / locoImg.naturalWidth);
-        const railFrontX = p.x - 3.6 * z;
-        const railFrontY = p.y + 1.0 * z;
+        const railFrontX = p.x + rOffX * z;
+        const railFrontY = p.y + rOffY * z;
         const imgX = railFrontX - tw * 0.474;
         const imgY = railFrontY - th * 0.853;
         ctx.drawImage(locoImg, imgX, imgY, tw, th);
@@ -857,25 +1041,24 @@
       }
 
       if (!isLoco && carImg) {
-        // Two-layer soft grounded shadow aligned precisely along the 2:1 rail angle
+        const sRat = carBaseW / 66.3;
         ctx.save();
         ctx.fillStyle = 'rgba(24, 34, 28, 0.12)';
         ctx.beginPath();
-        ctx.ellipse(p.x + 2 * z, p.y + 3 * z, 35 * z, 12.5 * z, 0.4636, 0, Math.PI * 2);
+        ctx.ellipse(p.x + 1.8 * z, p.y + 2.6 * z, 30 * sRat * z, 10.6 * sRat * z, 0.4636, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = 'rgba(20, 28, 25, 0.25)';
         ctx.beginPath();
-        ctx.ellipse(p.x - 1 * z, p.y + 1.8 * z, 27 * z, 7.2 * z, 0.4636, 0, Math.PI * 2);
+        ctx.ellipse(p.x - 0.8 * z, p.y + 1.6 * z, 23 * sRat * z, 6.1 * sRat * z, 0.4636, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
-        // Anchor measured front-wheelbase midpoint (0.407, 0.860) directly onto the front rail
         const crate = state.train.crates && state.train.crates[i - 1];
         const spr = crate && crate.loaded && carLoadedImg ? carLoadedImg : carImg;
-        const tw = 78 * z;
+        const tw = carBaseW * z;
         const th = tw * (spr.naturalHeight / spr.naturalWidth);
-        const railFrontX = p.x - 3.6 * z;
-        const railFrontY = p.y + 1.0 * z;
+        const railFrontX = p.x + rOffX * z;
+        const railFrontY = p.y + rOffY * z;
         const imgX = railFrontX - tw * 0.407;
         const imgY = railFrontY - th * 0.860;
         ctx.drawImage(spr, imgX, imgY, tw, th);
@@ -1147,13 +1330,17 @@
       // Soft grounded water shadow beneath the arched bridge span
       drawDiamond(pt.x + 1.5 * z, pt.y + 3 * z, w * 0.96, h * 0.92, 'rgba(20, 44, 50, 0.32)', null);
       // Exact arch-base calibration (measured on 512x377 new stone-bridge.png: left inner arch foot = 21.5%, right = 53.0% -> span = 31.5% of bw, arch mid = 37.25% X, 71.5% Y)
+      const tFb = (global.EGV_TUNING && global.EGV_TUNING.footbridge) || {};
+      const fbScale = tFb.widthScale != null ? tFb.widthScale : 1.0;
+      const fbOffX = (tFb.offX != null ? tFb.offX : 0) * z;
+      const fbOffY = (tFb.offY != null ? tFb.offY : 0) * z;
       const bankL = gridToScreen(rx, by + 1);
       const bankR = gridToScreen(rx + 1, by + 1);
       const bankMidX = (bankL.x + bankR.x) * 0.5;
       const bankMidY = (bankL.y + bankR.y) * 0.5;
-      const bw = (TILE_W * 0.52 * z) / 0.315;
+      const bw = ((TILE_W * 0.52 * z) / 0.315) * fbScale;
       const bh = bw * (bridgeImg.naturalHeight / bridgeImg.naturalWidth);
-      ctx.drawImage(bridgeImg, bankMidX - bw * 0.3725, bankMidY - bh * 0.715, bw, bh);
+      ctx.drawImage(bridgeImg, bankMidX - bw * 0.3725 + fbOffX, bankMidY - bh * 0.715 + fbOffY, bw, bh);
     } else {
       const deckLift = 5.5 * z;
       drawDiamond(pt.x + 2 * z, pt.y + 3 * z, w * 0.98, h * 0.94, 'rgba(22, 46, 52, 0.40)', null);
@@ -1442,7 +1629,8 @@
     hitRegions.vipBalloon = null;
     if (!state.vip || !state.vip.active) return;
     const z = camera.zoom;
-    const anchor = gridToScreen(2.5, 7.6);
+    const tVip = (global.EGV_TUNING && global.EGV_TUNING.vip) || {};
+    const anchor = gridToScreen(tVip.gx != null ? tVip.gx : 2.5, tVip.gy != null ? tVip.gy : 7.6);
     const bob = Math.sin(animTime * 2.1) * 9 * z;
     const bx = anchor.x;
     const by = anchor.y - 54 * z + bob;
@@ -1456,7 +1644,7 @@
 
     const balloonImg = EGV.ASSETS.getBuildingImage('vip-balloon');
     if (balloonImg) {
-      const bh = 118 * z;
+      const bh = (tVip.height != null ? tVip.height : 118) * z;
       const bw = bh * (balloonImg.naturalWidth / balloonImg.naturalHeight);
       const sway = Math.sin(animTime * 1.15) * 0.032;
       ctx.save();
@@ -1588,7 +1776,14 @@
   }
 
   function drawFloatingTag(x, y, label, accentColor, iconKind, hasAlert) {
+    const tTag = (global.EGV_TUNING && global.EGV_TUNING.tags) || {};
+    const tagSc = tTag.scale != null ? tTag.scale : 1.0;
     ctx.save();
+    if (tagSc !== 1.0) {
+      ctx.translate(x, y);
+      ctx.scale(tagSc, tagSc);
+      ctx.translate(-x, -y);
+    }
     ctx.font = '700 ' + Math.max(9.5, Math.round(10.5 * Math.min(camera.zoom, 1.1))) + 'px "PingFang TC", "Noto Sans TC", sans-serif';
     const hasIcon = iconKind === 'train' || iconKind === 'truck' || iconKind === 'vip';
     const padX = hasIcon ? 10 : 9;
@@ -1780,10 +1975,11 @@
 
     // #9: Floating delicate 3D crop harvest badge above ripe plants (zero harsh yellow boxes!)
     if (ripe && cropImg) {
+      const tBub = (global.EGV_TUNING && global.EGV_TUNING.bubbles) || {};
       const bob = Math.sin(animTime * 3.4 + b.gx * 1.1 + b.gy * 0.7) * 2.2 * z;
       const bx = pt.x;
-      const by = pt.y - 10 * z + bob;
-      const r = 10.2 * z;
+      const by = pt.y - (tBub.cropBubbleOffY != null ? tBub.cropBubbleOffY : 10) * z + bob;
+      const r = (tBub.cropBubbleSize != null ? tBub.cropBubbleSize : 10.2) * z;
       ctx.save();
       ctx.shadowColor = 'rgba(72, 54, 24, 0.22)';
       ctx.shadowBlur = 4 * z;
@@ -1820,6 +2016,88 @@
   // Uses pure procedural ImageData + destination-out compositing (100% CORS-safe on file:// and GitHub Pages, zero per-frame cost!)
   const cobSplatCache = {};
   let cobSplatTexRef = null;
+
+  // Offscreen pre-baked NW Railway Tunnel with natural grass-blade Terrain Splatting along the two bottom ground edges ONLY
+  let tunnelMaskedCache = null;
+  let tunnelTexRef = null;
+
+  function getTunnelGrassMasked(tunnelImg) {
+    if (tunnelTexRef === tunnelImg && tunnelMaskedCache) return tunnelMaskedCache;
+    if (typeof document === 'undefined') return tunnelImg;
+
+    const W = 512;
+    const H = Math.round(512 * (tunnelImg.naturalHeight / tunnelImg.naturalWidth));
+
+    const fullCan = document.createElement('canvas');
+    fullCan.width = W;
+    fullCan.height = H;
+    const fctx = fullCan.getContext('2d');
+    fctx.drawImage(tunnelImg, 0, 0, W, H);
+
+    const maskCan = document.createElement('canvas');
+    maskCan.width = W;
+    maskCan.height = H;
+    const mctx = maskCan.getContext('2d');
+    const imgData = mctx.createImageData(W, H);
+    const data = imgData.data;
+
+    // Exact bottom ground edges of railway-tunnel.png (512x310):
+    //   Left edge:  (5, 172) -> (254, 296)  (slope +0.498)
+    //   Right edge: (254, 296) -> (506, 171) (slope -0.496)
+    const lx0 = 5, ly0 = H * (172 / 310);
+    const bx0 = W * (254 / 512), by0 = H * (296 / 310);
+    const rx0 = W * (506 / 512), ry0 = H * (171 / 310);
+
+    function grassBladeKeep(distPx, along, seed, isLeft) {
+      // Bottom-left shaded hillside edge uses a wider 12%-14% (~46px) erosion band + richer high-frequency grass-blade noise!
+      const band = isLeft ? 46 : 26;
+      if (distPx >= band) return 1;
+      const low = isLeft
+        ? (10.5 + 8.5 * (0.5 + 0.5 * Math.sin(along * 12.3 + seed)) +
+           4.2 * (0.5 + 0.5 * Math.sin(along * 27.7 + seed * 1.9)))
+        : (5.5 + 4.8 * (0.5 + 0.5 * Math.sin(along * 13.7 + seed)) +
+           2.4 * (0.5 + 0.5 * Math.sin(along * 29.1 + seed * 1.9)));
+      const bc = along * (isLeft ? 136.0 : 118.0) + distPx * 0.52;
+      const b1 = Math.pow(0.5 + 0.5 * Math.sin(bc + seed * 3.7), 1.85);
+      const b2 = Math.pow(0.5 + 0.5 * Math.sin(bc * 2.27 + seed * 7.1), 2.15);
+      const b3 = Math.pow(0.5 + 0.5 * Math.sin(bc * 3.93 + seed * 2.3), 1.95);
+      const blades = (b1 * 0.48 + b2 * 0.34 + b3 * 0.18) * (isLeft ? 19.5 : 11.5);
+      const limit = low + blades;
+      const soft = isLeft ? 4.2 : 3.0;
+      if (distPx <= limit - soft) return 0;
+      if (distPx >= limit + 2.6) return 1;
+      const t = (distPx - (limit - soft)) / (soft + 2.6);
+      return t * t * (3 - 2 * t);
+    }
+
+    for (let y = Math.floor(H * 0.40); y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        let keep = 1;
+        if (x <= bx0) {
+          const t = (x - lx0) / Math.max(1, bx0 - lx0);
+          const edgeY = ly0 + t * (by0 - ly0);
+          const distUp = (edgeY - y) * 0.894;
+          if (distUp < 46) keep *= grassBladeKeep(distUp, t, 1.7, true);
+        } else {
+          const t = (x - bx0) / Math.max(1, rx0 - bx0);
+          const edgeY = by0 + t * (ry0 - by0);
+          const distUp = (edgeY - y) * 0.894;
+          if (distUp < 26) keep *= grassBladeKeep(distUp, t, 4.3, false);
+        }
+        if (keep < 0.999) {
+          data[(y * W + x) * 4 + 3] = Math.round((1 - keep) * 255);
+        }
+      }
+    }
+    mctx.putImageData(imgData, 0, 0);
+    fctx.globalCompositeOperation = 'destination-out';
+    fctx.drawImage(maskCan, 0, 0);
+    fctx.globalCompositeOperation = 'source-over';
+
+    tunnelTexRef = tunnelImg;
+    tunnelMaskedCache = fullCan;
+    return tunnelMaskedCache;
+  }
 
   function getCobblestoneMaskedTile(cobTex, mask4Bit) {
     if (cobSplatTexRef !== cobTex) {
@@ -2075,7 +2353,8 @@
   function drawIdleWorkshopBadge(x, y, z) {
     const craftImg = EGV.ASSETS && EGV.ASSETS.getUiIconImage ? EGV.ASSETS.getUiIconImage('bubble-craft') : null;
     if (craftImg) {
-      const dim = 32 * z;
+      const tBub = (global.EGV_TUNING && global.EGV_TUNING.bubbles) || {};
+      const dim = (tBub.workshopIdleSize != null ? tBub.workshopIdleSize : 32) * z;
       ctx.drawImage(craftImg, x - dim * 0.5, y - dim * 0.5, dim, dim);
       return;
     }
@@ -2284,16 +2563,17 @@
         ctx.fill();
       }
 
+      const tBub = (global.EGV_TUNING && global.EGV_TUNING.bubbles) || {};
       if (b.readyItems && b.readyItems.length > 0) {
         const bob = Math.sin(animTime * 3.5 + b.gx) * 3.5 * z;
         const bx = cx;
-        const by = baseY - 94 * z + bob;
+        const by = baseY - (tBub.workshopReadyOffY != null ? tBub.workshopReadyOffY : 94) * z + bob;
         drawReadyBubble(bx, by, b.readyItems[0], b.readyItems.length, z);
         hitRegions.bubbles.push({ uid: b.uid, x: bx, y: by, r: Math.max(26, 26 * z) });
       } else if ((!b.queue || b.queue.length === 0) && state && EGV.STATE.canWorkshopCraftAny && EGV.STATE.canWorkshopCraftAny(state, b)) {
         // #3 & #16: Floating 3D teapot craft-ready badge clearly ABOVE the workshop roof peak!
         const bob = Math.sin(animTime * 2.6 + b.gx) * 2.2 * z;
-        drawIdleWorkshopBadge(cx, baseY - 104 * z + bob, z);
+        drawIdleWorkshopBadge(cx, baseY - (tBub.workshopIdleOffY != null ? tBub.workshopIdleOffY : 104) * z + bob, z);
       }
     }
     if (isXray) {
@@ -2308,6 +2588,8 @@
    */
   function drawBuildingSpriteAnimations(b, imgX, imgY, tw, th, z) {
     const busy = b.queue && b.queue.length > 0;
+    const tChm = (global.EGV_TUNING && global.EGV_TUNING.chimneys) || {};
+    const tClk = (global.EGV_TUNING && global.EGV_TUNING.clock) || {};
 
     if (b.typeId === 'watermill') {
       // #13: Organic feathered radial-gradient foam & mist + delicate curved spray filaments (ZERO solid geometric circles!)
@@ -2357,20 +2639,36 @@
       }
       ctx.restore();
 
-      // Pixel-verified watermill-body.png stone chimney (x = 43.5%, y = 3.0%)
-      drawChimneySmoke(imgX + tw * 0.435, imgY + th * 0.030, busy ? 4 : 3, z, '250, 248, 245');
+      // Live-tuned watermill-body.png stone chimney
+      drawChimneySmoke(
+        imgX + tw * (tChm.watermillX != null ? tChm.watermillX : 0.435),
+        imgY + th * (tChm.watermillY != null ? tChm.watermillY : 0.030),
+        busy ? 4 : 3, z, '250, 248, 245'
+      );
     } else if (b.typeId === 'tea-workshop') {
-      // Pixel-verified tea-workshop.png brick chimney (x = 54.5%, y = 3.0%)
-      drawChimneySmoke(imgX + tw * 0.545, imgY + th * 0.030, busy ? 4 : 2, z, '246, 252, 250');
+      drawChimneySmoke(
+        imgX + tw * (tChm.teaWorkshopX != null ? tChm.teaWorkshopX : 0.545),
+        imgY + th * (tChm.teaWorkshopY != null ? tChm.teaWorkshopY : 0.030),
+        busy ? 4 : 2, z, '246, 252, 250'
+      );
     } else if (b.typeId === 'corner-bakery') {
-      // Calibrated new corner-bakery.png brick chimney (x = 41%, y = 10%)
-      drawChimneySmoke(imgX + tw * 0.41, imgY + th * 0.10, busy ? 4 : 2, z, '255, 246, 234');
+      drawChimneySmoke(
+        imgX + tw * (tChm.cornerBakeryX != null ? tChm.cornerBakeryX : 0.410),
+        imgY + th * (tChm.cornerBakeryY != null ? tChm.cornerBakeryY : 0.100),
+        busy ? 4 : 2, z, '255, 246, 234'
+      );
     } else if (b.typeId === 'red-brick-cottage') {
-      // Pixel-verified red-brick-cottage.png brick chimney (x = 57.0%, y = 3.5%)
-      drawChimneySmoke(imgX + tw * 0.570, imgY + th * 0.035, 2, z, '250, 248, 245');
+      drawChimneySmoke(
+        imgX + tw * (tChm.redBrickCottageX != null ? tChm.redBrickCottageX : 0.570),
+        imgY + th * (tChm.redBrickCottageY != null ? tChm.redBrickCottageY : 0.035),
+        2, z, '250, 248, 245'
+      );
     } else if (b.typeId === 'lakeside-villa') {
-      // Pixel-verified lakeside-villa.png cream chimney (x = 56.5%, y = 3.5%)
-      drawChimneySmoke(imgX + tw * 0.565, imgY + th * 0.035, 2, z, '250, 248, 245');
+      drawChimneySmoke(
+        imgX + tw * (tChm.lakesideVillaX != null ? tChm.lakesideVillaX : 0.565),
+        imgY + th * (tChm.lakesideVillaY != null ? tChm.lakesideVillaY : 0.035),
+        2, z, '250, 248, 245'
+      );
     } else if (b.typeId === 'riverside-dairy-apiary') {
       // #6: Subtle warm golden nectar shimmer motes (replaces 2D geometric bee dots)
       ctx.save();
@@ -2389,15 +2687,16 @@
       }
       ctx.restore();
     } else if (b.typeId === 'clock-tower') {
-      // Pixel-verified slender foreshortened clock hands centered on left dial (x = 43.2%, y = 41.8%)
-      const dx = imgX + tw * 0.432;
-      const dy = imgY + th * 0.418;
+      // Live-tuned slender foreshortened clock hands centered on left dial
+      const dx = imgX + tw * (tClk.x != null ? tClk.x : 0.432);
+      const dy = imgY + th * (tClk.y != null ? tClk.y : 0.418);
+      const hs = tClk.handScale != null ? tClk.handScale : 1.0;
       const minA = animTime * 0.85;
       const hrA = animTime * 0.08;
-      const mx = Math.cos(minA) * 2.8 * z;
-      const my = Math.sin(minA) * 4.0 * z + mx * 0.48;
-      const hx = Math.cos(hrA) * 1.9 * z;
-      const hy = Math.sin(hrA) * 2.7 * z + hx * 0.48;
+      const mx = Math.cos(minA) * 2.8 * hs * z;
+      const my = Math.sin(minA) * 4.0 * hs * z + mx * 0.48;
+      const hx = Math.cos(hrA) * 1.9 * hs * z;
+      const hy = Math.sin(hrA) * 2.7 * hs * z + hx * 0.48;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.strokeStyle = '#3A2E22';
@@ -2549,8 +2848,11 @@
       }
       ctx.restore();
     } else if (b.typeId === 'chocolatier-gelateria') {
-      // Soft chimney smoke from chocolatier brick chimney (x = 70%, y = 9%) — ZERO flat geometric circles!
-      drawChimneySmoke(imgX + tw * 0.70, imgY + th * 0.09, busy ? 4 : 2, z, '255, 246, 236');
+      drawChimneySmoke(
+        imgX + tw * (tChm.chocolatierX != null ? tChm.chocolatierX : 0.700),
+        imgY + th * (tChm.chocolatierY != null ? tChm.chocolatierY : 0.090),
+        busy ? 4 : 2, z, '255, 246, 236'
+      );
     } else if (b.typeId === 'victorian-conservatory') {
       // Delicate sunlit glass 4-point star glints (ZERO flat geometric circles!)
       ctx.save();
@@ -2903,7 +3205,8 @@
   function drawRoyalTeaBubble(bx, by, z, phase) {
     const teaBubbleImg = EGV.ASSETS && EGV.ASSETS.getUiIconImage ? EGV.ASSETS.getUiIconImage('bubble-tea') : null;
     if (teaBubbleImg) {
-      const dim = 23 * z;
+      const tVil = (global.EGV_TUNING && global.EGV_TUNING.villagers) || {};
+      const dim = (tVil.bubbleSize != null ? tVil.bubbleSize : 23) * z;
       ctx.drawImage(teaBubbleImg, bx - dim * 0.5, by - dim * 0.5, dim, dim);
       return;
     }
@@ -3067,7 +3370,8 @@
         ? Math.abs(Math.sin(cycle)) * 1.15 * z
         : Math.sin(animTime * 2.2 + (v.phase || 0)) * 0.55 * z;
       const swayRad = isStepping ? Math.sin(cycle) * 0.048 : 0;
-      const vh = 23.5 * z;
+      const tVil = (global.EGV_TUNING && global.EGV_TUNING.villagers) || {};
+      const vh = (tVil.height != null ? tVil.height : 23.5) * z;
       const vw = vh * (vImg.naturalWidth / vImg.naturalHeight);
 
       ctx.save();
@@ -3080,7 +3384,7 @@
       // Upgraded Royal Cream Parchment Tea-Cup Speech Bubble Badge above the villager's hat
       if (v.hasBubble) {
         const bx = pt.x;
-        const by = footY - vh - 11.5 * z + Math.sin(animTime * 3.2 + (v.phase || 0)) * 1.5 * z;
+        const by = footY - vh - (tVil.bubbleOffY != null ? tVil.bubbleOffY : 11.5) * z + Math.sin(animTime * 3.2 + (v.phase || 0)) * 1.5 * z;
         drawRoyalTeaBubble(bx, by, z, v.phase || 0);
         hitRegions.villagers.push({ villager: v, x: bx, y: by, r: Math.max(24, 20 * z) });
       }

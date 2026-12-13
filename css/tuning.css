@@ -1,0 +1,70 @@
+/* =========================================================================
+   伯爵茶山谷（Earl Grey Valley）— UI／HUD 即時微調變數（CSS Tuning）
+   由「🎛️ 視覺微調器」儲存產生，100% 純靜態與 file:// 相容。
+   ========================================================================= */
+:root {
+  /* Profile 頭像框 */
+  --egv-avatar-w: 160px;
+  --egv-avatar-h: 160px;
+  --egv-avatar-w-m: 142px;
+  --egv-avatar-h-m: 147px;
+
+  /* 村名弧形絲帶 */
+  --egv-ribbon-top: 8%;
+  --egv-ribbon-font: 15.5px;
+  --egv-ribbon-font-m: 15.5px;
+
+  /* Lv. 花瓣印章 */
+  --egv-lv-left: 76.7%;
+  --egv-lv-top: 73.5%;
+  --egv-lv-font: 11.5px;
+  --egv-lv-font-m: 10.5px;
+
+  /* LV 經驗條（XP Bar） */
+  --egv-xp-w: 170px;
+  --egv-xp-h: 17px;
+  --egv-xp-ml: -39px;
+  --egv-xp-pt: 44px;
+  --egv-xp-w-m: 144px;
+  --egv-xp-ml-m: -34px;
+  --egv-xp-pt-m: 44px;
+
+  /* 聲音 & 設定小圓鈕 */
+  --egv-round-size: 36px;
+  --egv-round-pl: 32px;
+  --egv-round-gap: 9px;
+  --egv-round-size-m: 35px;
+
+  /* 頂部資源狀態條 */
+  --egv-stats-top: 8px;
+  --egv-stats-h: 36px;
+  --egv-stats-icon: 21px;
+  --egv-stats-font: 14px;
+  --egv-mres-w: 62px;
+  --egv-mres-h: 28px;
+  --egv-mres-gap: 6px;
+
+  /* 目標指南針與目標卡 */
+  --egv-compass-size: 58px;
+  --egv-compass-bot: 110px;
+  --egv-compass-size-m: 52px;
+  --egv-compass-bot-m: 92px;
+  --egv-obj-maxw: 290px;
+
+  /* 中上限時文字區（心聲／提示） */
+  --egv-banner-top: 138px;
+  --egv-banner-top-m: 154px;
+  --egv-banner-maxw: 560px;
+
+  /* 徽章／教學／底部 Dock */
+  --egv-badges-top: 174px;
+  --egv-badges-top-m: 280px;
+  --egv-ftue-top: 174px;
+  --egv-ftue-top-m: 156px;
+  --egv-skip-top: 12px;
+  --egv-skip-top-m: 114px;
+  --egv-dock-size: 60px;
+  --egv-dock-gap: 18px;
+  --egv-dock-size-m: 60px;
+  --egv-dock-gap-m: 18px;
+}
