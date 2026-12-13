@@ -10,7 +10,7 @@
   --egv-avatar-h-m: 147px;
 
   /* 村名弧形絲帶 */
-  --egv-ribbon-top: 8%;
+  --egv-ribbon-top: 8.5%;
   --egv-ribbon-font: 15.5px;
   --egv-ribbon-font-m: 15.5px;
 
@@ -47,8 +47,8 @@
   /* 目標指南針與目標卡 */
   --egv-compass-size: 58px;
   --egv-compass-bot: 110px;
-  --egv-compass-size-m: 52px;
-  --egv-compass-bot-m: 92px;
+  --egv-compass-size-m: 54px;
+  --egv-compass-bot-m: 98px;
   --egv-obj-maxw: 290px;
 
   /* 中上限時文字區（心聲／提示） */
@@ -65,6 +65,6 @@
   --egv-skip-top-m: 114px;
   --egv-dock-size: 60px;
   --egv-dock-gap: 18px;
-  --egv-dock-size-m: 60px;
-  --egv-dock-gap-m: 18px;
+  --egv-dock-size-m: 58px;
+  --egv-dock-gap-m: 10px;
 }
