@@ -441,9 +441,18 @@
   function setCropBarOpen(show) {
     if (!els.cropBarWrap) return;
     els.cropBarWrap.classList.toggle('contextual-hidden', !show);
-    if (show && global.innerWidth < 768 && isObjectiveExpanded) {
-      isObjectiveExpanded = false;
-      updateObjectiveTracker();
+    const st = getState();
+    if (!show) {
+      if (st && st.selectedCrop !== null) {
+        st.selectedCrop = null;
+        renderCropBar();
+      }
+    } else {
+      renderCropBar();
+      if (global.innerWidth < 768 && isObjectiveExpanded) {
+        isObjectiveExpanded = false;
+        updateObjectiveTracker();
+      }
     }
   }
 

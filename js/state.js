@@ -47,7 +47,7 @@
       unlockedZones: [],
       buildings: [],
       nextBuildingUid: 1,
-      selectedCrop: 'assam-tea',
+      selectedCrop: null,
       avatarId: 'butler-alfred',
       weatherIndex: 0,
       weatherTimer: D.WEATHER_CYCLE[0].duration,

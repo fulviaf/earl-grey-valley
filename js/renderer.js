@@ -31,6 +31,7 @@
     bubbles: [],       // workshop ready bubbles
     villagers: [],     // villager speech bubbles
     zones: [],         // locked expansion zone crests
+    buildings: [],     // 2.5D visual building hitboxes in back-to-front painter's draw order
     trainStation: null,
     truckDepot: null,
     vipBalloon: null,
@@ -2453,6 +2454,16 @@
       const targetH = frameH * scale * isoScaleY;
       const imgX = cx - targetW * 0.5;
       const imgY = baseY - targetH + (4 + (buildingMeta.baseOffsetY || 0)) * z;
+
+      // Record 2.5D visual hitbox (roof, chimney, walls, waterwheel) in exact painter's draw order
+      hitRegions.buildings.push({
+        uid: b.uid,
+        building: b,
+        x: imgX + targetW * 0.08,
+        y: imgY + targetH * 0.04,
+        w: targetW * 0.84,
+        h: targetH * 0.93,
+      });
       ctx.drawImage(customImg, frameIdx * frameW, 0, frameW, frameH, imgX, imgY, targetW, targetH);
 
       // Phase 3A: Composable animated sub-parts (with true 3D extruded thickness, wall cast shadow & front hub cap!)
@@ -2542,6 +2553,14 @@
 
       drawBuildingSpriteAnimations(b, imgX, imgY, targetW, targetH, z);
     } else {
+      hitRegions.buildings.push({
+        uid: b.uid,
+        building: b,
+        x: cx - bw * 0.5,
+        y: baseY - 72 * z,
+        w: bw,
+        h: 76 * z,
+      });
       drawProceduralArchitecture(b, def, cx, baseY - 4 * z, bw, bh, z);
     }
     ctx.restore();
@@ -3872,6 +3891,7 @@
     hitRegions.bubbles.length = 0;
     hitRegions.villagers.length = 0;
     hitRegions.zones.length = 0;
+    hitRegions.buildings.length = 0;
     deferredTags.length = 0;
 
     ctx.save();

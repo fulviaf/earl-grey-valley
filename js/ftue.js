@@ -69,8 +69,8 @@
       state.ftue.substage = 0;
       state.ftue.completed = false;
       state.ftue.fastGrowUid = null;
-      // Ensure at least one empty farmland plot & selected crop assam-tea for crisp Step 1
-      state.selectedCrop = 'assam-tea';
+      // Start with selectedCrop = null so Step 1 guides player through the 3D Seed Selector Bar
+      state.selectedCrop = null;
       const emptyFarm = state.buildings.find(function (b) {
         return b.typeId === 'farmland' && !b.cropId;
       });

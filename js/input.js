@@ -135,6 +135,25 @@
     return null;
   }
 
+  /**
+   * 2.5D Depth-Aware Building Hit-Test:
+   * Checks front-to-back visual bounding boxes (roofs, chimneys, upper walls, waterwheels)
+   * first so tapping the upper body of any 2.5D building works reliably on mobile & desktop,
+   * then falls back to exact isometric ground-tile lookup for 1x1 farmland, paths & decor.
+   */
+  function hitTestBuilding(state, x, y, tile) {
+    const list = EGV.RENDERER && EGV.RENDERER.hitRegions && EGV.RENDERER.hitRegions.buildings;
+    if (list && list.length) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const h = list[i];
+        if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) {
+          return h.building;
+        }
+      }
+    }
+    return EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
+  }
+
   function onPointerDown(e) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const state = getState();
@@ -171,7 +190,7 @@
 
     // Pressing directly on a farmland plot:
     // - Ripe plot: instant harvest + swipe-harvest!
-    // - Empty plot: if crop bar is NOT open yet, open the 3D seed picker first (#5) so user can pick a seed before sowing!
+    // - Empty plot: ALWAYS require manual seed selection first (selectedCrop !== null && crop bar open)!
     if (interaction.mode === 'normal') {
       const b = EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
       if (b && b.typeId === 'farmland') {
@@ -179,13 +198,14 @@
         const isRipe = Boolean(crop && b.growElapsed >= crop.growTime);
         if (!b.cropId) {
           const isBarOpen = EGV.UI && EGV.UI.isCropBarOpen && EGV.UI.isCropBarOpen();
-          if (!isBarOpen) {
+          if (!isBarOpen || !state.selectedCrop) {
             if (callbacks.onCropBarContext) callbacks.onCropBarContext(true);
             EGV.AUDIO.playPop();
+            pointerKind = null;
             return;
           }
         }
-        if (isRipe || !b.cropId) {
+        if (isRipe || (!b.cropId && state.selectedCrop)) {
           pointerKind = 'farm-sweep';
           const res = EGV.SIM.interactFarmland(state, b);
           sweptPlots[b.uid] = true;
@@ -256,7 +276,8 @@
     if (e.pointerId !== primaryPointerId) return;
 
     const moveDist = Math.hypot(pt.x - startX, pt.y - startY);
-    if (moveDist > 8) dragged = true;
+    const dragThresh = e.pointerType === 'touch' ? 14 : 8;
+    if (moveDist > dragThresh) dragged = true;
 
     if (pointerKind === 'farm-sweep') {
       const tile = EGV.RENDERER.screenToGrid(pt.x, pt.y);
@@ -271,6 +292,7 @@
     }
 
     if (pointerKind === 'pan') {
+      if (!dragged) return;
       EGV.RENDERER.cancelPan();
       const dx = pt.x - lastX;
       const dy = pt.y - lastY;
@@ -416,7 +438,7 @@
           confirmPending();
           return;
         }
-        const b = EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
+        const b = hitTestBuilding(state, x, y, tile);
         if (b) {
           const idx = interaction.selectedUids.indexOf(b.uid);
           if (idx === -1) interaction.selectedUids.push(b.uid);
@@ -447,7 +469,7 @@
         confirmPending();
         return;
       }
-      const b = EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
+      const b = hitTestBuilding(state, x, y, tile);
       if (b) {
         interaction.movingBuilding = b;
         interaction.previewTile = null;
@@ -506,8 +528,8 @@
       }
     }
 
-    // Click on building (workshop opens crafting modal; empty farmland opens contextual crop bar)
-    const building = EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
+    // Click on building (2.5D front-to-back visual hitbox -> ground tile fallback!)
+    const building = hitTestBuilding(state, x, y, tile);
     if (building) {
       const def = EGV.DATA.BUILDINGS[building.typeId];
       if (def && def.category === 'workshop') {
@@ -518,7 +540,7 @@
       if (building.typeId === 'farmland') {
         if (!building.cropId) {
           const isBarOpen = EGV.UI && EGV.UI.isCropBarOpen && EGV.UI.isCropBarOpen();
-          if (!isBarOpen) {
+          if (!isBarOpen || !state.selectedCrop) {
             if (callbacks.onCropBarContext) callbacks.onCropBarContext(true);
             return;
           }

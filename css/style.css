@@ -31,27 +31,35 @@
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
+  min-height: -webkit-fill-available;
   overflow: hidden;
   overscroll-behavior: none;
   font-family: var(--font-sans);
   color: var(--ink);
-  background: #DCE6E1;
+  background: #7B986D;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
 
 #app {
-  position: relative;
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  background: #7B986D;
 }
 
 #game-canvas {
+  position: fixed;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   cursor: grab;
   touch-action: none;
 }
@@ -4994,5 +5002,154 @@ body {
 
   .hud-banner-zone {
     top: calc(var(--egv-banner-top-m, 126px) + env(safe-area-inset-top)) !important;
+  }
+
+  /* =========================================================================
+     Batch 1 Core Mobile Fixes:
+     #1 Fullscreen 100dvh (zero top white bar)
+     #2 Symmetric centered 6-slot Oak Dock (never overflows right!)
+     #3 Workshop modal recipe cards & queue strip zero-clipping layout
+     ========================================================================= */
+  .hud-bottom {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+    width: 100% !important;
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left) !important;
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    pointer-events: none;
+  }
+
+  .hud-bottom > * {
+    pointer-events: auto;
+  }
+
+  .action-dock.icon-only.separate-tiles {
+    box-sizing: border-box !important;
+    width: auto !important;
+    max-width: calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)) !important;
+    margin: 0 auto !important;
+    padding: 0 2px !important;
+    border-width: 9px 10px !important;
+    gap: min(var(--egv-dock-gap-m, 8px), 8px) !important;
+    justify-content: center !important;
+    align-items: center !important;
+  }
+
+  .action-dock.icon-only.separate-tiles .dock-btn {
+    --dock-m-cap: min(
+      var(--egv-dock-size-m, 48px),
+      calc((100vw - 40px - 5 * min(var(--egv-dock-gap-m, 8px), 8px)) / 6)
+    );
+    flex: 0 0 var(--dock-m-cap) !important;
+    width: var(--dock-m-cap) !important;
+    height: var(--dock-m-cap) !important;
+    min-width: var(--dock-m-cap) !important;
+    min-height: var(--dock-m-cap) !important;
+    max-width: var(--dock-m-cap) !important;
+    max-height: var(--dock-m-cap) !important;
+    aspect-ratio: 1 / 1 !important;
+    padding: 5px !important;
+  }
+
+  .action-dock.icon-only.separate-tiles .dock-icon-3d {
+    width: 72% !important;
+    height: 72% !important;
+  }
+
+  /* #3: Workshop & Modal Mobile Narrow-Screen Anti-Clipping & Queue Grid */
+  .modal-card,
+  .modal-card.has-9slice {
+    border-width: 12px !important;
+    box-sizing: border-box !important;
+    max-height: 76dvh !important;
+  }
+
+  .modal-overlay.bottom-sheet {
+    padding: 0 6px calc(6px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .modal-overlay.bottom-sheet .modal-card {
+    width: 100% !important;
+    max-height: 72dvh !important;
+  }
+
+  .modal-overlay.bottom-sheet .modal-body {
+    overflow-y: auto !important;
+    padding: 8px 8px 12px !important;
+  }
+
+  .modal-overlay.bottom-sheet .card-grid-2 {
+    display: grid !important;
+    grid-auto-flow: row !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-columns: unset !important;
+    overflow-x: visible !important;
+    gap: 8px !important;
+    padding: 2px 0 6px !important;
+  }
+
+  .sub-card {
+    min-width: 0 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 9px 8px !important;
+    gap: 6px !important;
+    overflow: hidden;
+  }
+
+  .sub-card-head {
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+    min-width: 0;
+  }
+
+  .sub-card-title {
+    min-width: 0 !important;
+    flex: 1 1 auto;
+    font-size: 12.5px !important;
+    line-height: 1.25;
+    flex-wrap: wrap;
+    word-break: break-word;
+  }
+
+  .sub-card .tag {
+    font-size: 10px !important;
+    padding: 1.5px 6px !important;
+    white-space: nowrap;
+  }
+
+  .ingredient-list {
+    min-width: 0;
+    gap: 4px !important;
+  }
+
+  .ingredient-pill,
+  .recipe-ing {
+    max-width: 100%;
+    white-space: normal !important;
+    word-break: break-word;
+    font-size: 10.5px !important;
+    line-height: 1.25;
+  }
+
+  .queue-strip {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    width: 100%;
+  }
+
+  .queue-slot {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 66px !important;
+    padding: 4px 2px !important;
+    font-size: 10px !important;
+    box-sizing: border-box !important;
   }
 }

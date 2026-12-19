@@ -362,9 +362,10 @@
       return false;
     }
 
-    // 2. Sow selected crop for free if empty (unless restricted strictly to harvest)
+    // 2. Sow selected crop for free if empty (ONLY when player has explicitly selected a seed!)
     if (modeHint !== 'harvest-only') {
-      const chosenId = state.selectedCrop || 'assam-tea';
+      if (!state.selectedCrop) return false;
+      const chosenId = state.selectedCrop;
       const cropDef = D.CROPS[chosenId];
       if (!cropDef || cropDef.unlockLevel > state.level) {
         notify('此作物將於 Lv.' + (cropDef ? cropDef.unlockLevel : 2) + ' 解鎖。', 'warn');

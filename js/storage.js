@@ -66,6 +66,8 @@
     merged.floatingTexts = [];
     merged.fireworks = [];
     merged.speedMultiplier = 1;
+    // Always start with no seed pre-selected so tapping empty farmland opens the 3D seed selector first
+    merged.selectedCrop = null;
 
     // Gentle offline catch-up (up to 10 minutes) for crops & active workshop jobs
     if (parsed.lastSavedAt) {
