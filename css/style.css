@@ -5028,6 +5028,20 @@ body {
     pointer-events: auto;
   }
 
+  .crop-bar-wrap {
+    width: auto !important;
+    max-width: calc(100vw - 16px) !important;
+    justify-content: center !important;
+    margin-bottom: 4px !important;
+  }
+
+  .crop-bar {
+    display: inline-flex !important;
+    justify-content: center !important;
+    padding: 5px 8px !important;
+    gap: 6px !important;
+  }
+
   .action-dock.icon-only.separate-tiles {
     box-sizing: border-box !important;
     width: auto !important;
@@ -5056,9 +5070,20 @@ body {
     padding: 5px !important;
   }
 
+  .action-dock.icon-only.separate-tiles .dock-icon {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    height: 100% !important;
+    line-height: 0 !important;
+  }
+
   .action-dock.icon-only.separate-tiles .dock-icon-3d {
-    width: 72% !important;
-    height: 72% !important;
+    width: 78% !important;
+    height: 78% !important;
+    display: block !important;
+    object-fit: contain !important;
   }
 
   /* #3: Workshop & Modal Mobile Narrow-Screen Anti-Clipping & Queue Grid */
@@ -5094,12 +5119,13 @@ body {
   }
 
   .sub-card {
+    flex-shrink: 0 !important;
     min-width: 0 !important;
     width: 100% !important;
     box-sizing: border-box !important;
     padding: 9px 8px !important;
     gap: 6px !important;
-    overflow: hidden;
+    overflow: visible !important;
   }
 
   .sub-card-head {
@@ -5151,5 +5177,699 @@ body {
     padding: 4px 2px !important;
     font-size: 10px !important;
     box-sizing: border-box !important;
+  }
+}
+
+/* =========================================================================
+   Workshop Modal Slim Layout & Compact Copy Refactor (Zero New 3D Assets)
+   ========================================================================= */
+.modal-subtitle:empty {
+  display: none;
+}
+
+.modal-workshop .modal-title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ws-slot-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--gold-dark);
+  background: linear-gradient(180deg, #FFFDF6 0%, #F3E5C2 100%);
+  border: 1.4px solid rgba(204, 162, 54, 0.58);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  line-height: 1.2;
+}
+
+.ws-speedup-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  min-height: 30px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ws-speedup-btn .egv-hud-img-3d,
+.ws-speedup-btn .egv-hud-svg,
+.ws-speedup-btn .egv-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.ws-queue-card {
+  gap: 8px;
+}
+
+.queue-slot.is-empty {
+  border-style: dashed;
+  border-color: rgba(138, 114, 72, 0.34);
+  background: rgba(255, 252, 245, 0.45);
+}
+
+.queue-plus {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  color: rgba(112, 96, 70, 0.45);
+  user-select: none;
+}
+
+.queue-slot-img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(47, 58, 61, 0.2));
+  flex-shrink: 0;
+}
+
+.queue-time-txt {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--aqua-deep);
+  line-height: 1.1;
+}
+
+.queue-expand-cost {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--gold-dark);
+  line-height: 1.15;
+}
+
+.queue-slot.is-ready {
+  border-style: solid;
+  border-width: 1.8px;
+  border-color: #D4AF37;
+  background: radial-gradient(circle at 50% 38%, #FFFDF4 0%, #F7E9C4 70%, #EED89E 100%);
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.28), 0 4px 12px rgba(176, 134, 28, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  cursor: pointer;
+  animation: wsReadyPulse 1.8s ease-in-out infinite;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.queue-slot.is-ready:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.42), 0 6px 14px rgba(176, 134, 28, 0.3);
+}
+
+.queue-slot.is-ready:active {
+  transform: scale(0.96);
+}
+
+.queue-ready-count {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #FFFDF8;
+  background: linear-gradient(180deg, #C89B2B, #9E7416);
+  box-shadow: 0 1px 3px rgba(60, 44, 14, 0.3);
+}
+
+.queue-ready-hint {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #FFFDF8;
+  background: linear-gradient(180deg, #5BB8B8, #3D9292);
+  box-shadow: 0 1px 3px rgba(34, 82, 82, 0.26);
+}
+
+@keyframes wsReadyPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.25), 0 4px 10px rgba(176, 134, 28, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(212, 175, 55, 0.48), 0 5px 16px rgba(212, 175, 55, 0.38), inset 0 1px 0 rgba(255, 255, 255, 1);
+  }
+}
+
+/* Compact Workshop Recipe Cards */
+.ws-recipe-card {
+  min-width: 0;
+  box-sizing: border-box;
+  gap: 8px;
+}
+
+.ws-recipe-top,
+.ws-recipe-head,
+.ws-pills-row,
+.ws-ing-list,
+.ws-recipe-foot {
+  min-width: 0;
+}
+
+.ws-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.ws-ing-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.demand-pill .demand-ico {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.ing-pill.ing-pill-compact {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 5px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.ing-pill.ing-pill-compact.ok {
+  background: rgba(122, 154, 130, 0.16);
+  color: var(--sage-dark);
+  border-color: rgba(122, 154, 130, 0.34);
+}
+
+.ing-pill.ing-pill-compact.missing {
+  background: rgba(200, 125, 101, 0.17);
+  color: #9C432C;
+  border-color: rgba(200, 125, 101, 0.42);
+  cursor: pointer;
+}
+
+.ing-pill.ing-pill-compact.missing:hover {
+  background: rgba(200, 125, 101, 0.26);
+}
+
+.ing-mini-img {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 1.5px rgba(47, 58, 61, 0.18));
+}
+
+.ing-pill.ing-pill-compact .egv-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.ws-recipe-foot {
+  margin-top: auto;
+  flex-wrap: nowrap !important;
+  gap: 6px;
+}
+
+.ws-meta-tag {
+  white-space: nowrap;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.ws-enqueue-btn {
+  min-height: 30px !important;
+  padding: 4px 12px !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* =========================================================================
+   Plan A: Township Fixed-Height Game Tile Shelf (Workshop & Build/Shop)
+   - Locked fixed modal height (ZERO jumping across tabs/modals!)
+   - Workshop unified header (Title + 5 compact queue slots + Speedup in 1 row)
+   - Floating popover source hint (ZERO layout shift / button clipping!)
+   - Recessed warm parchment Game Tiles with full-width bottom CTA buttons
+   ========================================================================= */
+
+/* Unified Build & Shop Top Tab Switcher */
+.modal-catalog .modal-title-wrap {
+  gap: 10px;
+  min-width: 0;
+}
+
+.catalog-top-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(168, 138, 72, 0.14);
+  border: 1.4px solid rgba(180, 146, 72, 0.38);
+  box-shadow: inset 0 1px 2px rgba(70, 52, 22, 0.08);
+}
+
+.catalog-main-tab {
+  min-height: 30px !important;
+  padding: 4px 16px !important;
+  border: none !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: var(--ink-soft) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.catalog-main-tab.active {
+  background: linear-gradient(180deg, #6EC9C9 0%, #4BA6A6 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 6px rgba(56, 130, 130, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* Single-Row Horizontal Scrollable Subtabs */
+.tab-row.catalog-subtabs {
+  display: flex;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  gap: 6px;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  flex-shrink: 0;
+}
+
+.tab-row.catalog-subtabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab-row.catalog-subtabs .tab-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 30px !important;
+  padding: 4px 12px !important;
+  font-size: 12px;
+}
+
+/* Fixed-Height Bottom Sheet Skeleton (Desktop & Tablet) */
+.modal-overlay.bottom-sheet .modal-card.modal-workshop,
+.modal-overlay.bottom-sheet .modal-card.modal-catalog {
+  height: min(378px, 68vh) !important;
+  max-height: min(410px, 74vh) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.modal-overlay.bottom-sheet .modal-card.modal-workshop .modal-body,
+.modal-overlay.bottom-sheet .modal-card.modal-catalog .modal-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+  padding: 10px 14px 12px !important;
+  gap: 10px;
+}
+
+/* Workshop Unified Header (Title + 5 Inline Slots + Speedup in ONE row!) */
+.modal-header-extra:empty {
+  display: none;
+}
+
+.modal-workshop .modal-header {
+  gap: 12px;
+  padding: 8px 14px !important;
+  flex-wrap: nowrap;
+}
+
+.modal-workshop .modal-title-wrap {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.modal-header-extra {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.ws-header-queue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ws-header-slots {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  gap: 6px !important;
+}
+
+.ws-header-slots .queue-slot {
+  width: 52px !important;
+  height: 52px !important;
+  min-width: 52px !important;
+  border-radius: 12px !important;
+  padding: 3px 2px !important;
+  gap: 2px !important;
+  flex-shrink: 0;
+}
+
+.ws-header-slots .queue-slot-img {
+  width: 26px;
+  height: 26px;
+}
+
+.ws-header-slots .queue-plus {
+  font-size: 17px;
+}
+
+.ws-header-slots .queue-ready-hint {
+  font-size: 8.5px;
+  padding: 0 5px;
+}
+
+.ws-header-slots .queue-ready-count {
+  top: 2px;
+  right: 2px;
+  font-size: 8.5px;
+  padding: 0 4px;
+}
+
+.ws-header-slots .queue-time-txt,
+.ws-header-slots .queue-expand-cost {
+  font-size: 9px;
+}
+
+.ws-header-slots .queue-slot.locked .egv-icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* Floating Popover Source Hint (NEVER pushes cards or clips buttons!) */
+.source-hint-card.source-hint-popover {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  right: 12px;
+  z-index: 30;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #FFFDF5 0%, #F4E6C5 100%);
+  border: 1.8px solid #D4AF37;
+  box-shadow: 0 10px 26px rgba(42, 32, 16, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  animation: popoverDrop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.source-hint-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@keyframes popoverDrop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Township-Style Horizontal Shelf Grid (Desktop) */
+.modal-overlay.bottom-sheet .card-grid-2.game-shelf-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 178px;
+  grid-template-columns: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  gap: 10px;
+  padding: 2px 2px 6px;
+  align-items: stretch;
+}
+
+.modal-overlay.bottom-sheet .card-grid-2.game-shelf-grid.ws-recipe-grid {
+  grid-auto-columns: 196px;
+}
+
+.catalog-empty-shelf {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 2px 0;
+}
+
+.catalog-coming-card {
+  width: 210px !important;
+}
+
+/* Recessed Warm Parchment Game Tile Card */
+.sub-card.game-tile-card {
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 8px 9px 9px !important;
+  border-radius: 15px;
+  background: linear-gradient(180deg, #FEFBF2 0%, #F1E5CA 100%);
+  border: 1.5px solid rgba(176, 142, 74, 0.44);
+  box-shadow: 0 3px 0 rgba(164, 134, 78, 0.24), 0 5px 12px rgba(56, 42, 18, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  height: 100%;
+}
+
+.sub-card.game-tile-card.ready {
+  border-color: rgba(102, 178, 178, 0.62);
+  background: linear-gradient(180deg, #FBFDFB 0%, #E7F2EC 100%);
+}
+
+.game-tile-art {
+  position: relative;
+  width: 100%;
+  height: 86px;
+  border-radius: 11px;
+  background: radial-gradient(circle at 50% 48%, #FFFFFF 0%, #F6EEDB 72%, #EBDEC0 100%);
+  border: 1px solid rgba(176, 142, 74, 0.24);
+  box-shadow: inset 0 1px 3px rgba(102, 78, 36, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.game-tile-img {
+  width: 66px;
+  height: 66px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 3px 5px rgba(48, 36, 18, 0.22));
+}
+
+.game-tile-art > .egv-icon {
+  width: 34px;
+  height: 34px;
+  color: var(--sage-dark);
+}
+
+.game-tile-corner-l,
+.game-tile-corner-r {
+  position: absolute;
+  top: 4px;
+  z-index: 2;
+  font-size: 9.5px !important;
+  font-weight: 800;
+  padding: 1.5px 6px !important;
+  line-height: 1.25;
+  box-shadow: 0 1px 3px rgba(44, 34, 16, 0.14);
+}
+
+.game-tile-corner-l {
+  left: 4px;
+}
+
+.game-tile-corner-r {
+  right: 4px;
+}
+
+.game-tile-name {
+  width: 100%;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+
+.ws-recipe-card .ws-ing-list {
+  justify-content: center;
+  min-height: 24px;
+}
+
+.ws-tile-meta {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  line-height: 1.2;
+}
+
+.game-tile-cta-wrap {
+  width: 100%;
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+.game-tile-cta {
+  width: 100%;
+  min-height: 32px !important;
+  padding: 5px 8px !important;
+  font-size: 12.5px !important;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.game-tile-cta .egv-hud-img-3d,
+.game-tile-cta .egv-hud-svg {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.game-tile-status {
+  width: 100%;
+  min-height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  background: rgba(74, 62, 42, 0.09);
+  border: 1px solid rgba(74, 62, 42, 0.14);
+}
+
+.game-tile-status.is-ok {
+  color: var(--sage-dark);
+  background: rgba(122, 154, 130, 0.18);
+  border-color: rgba(122, 154, 130, 0.38);
+}
+
+.game-tile-status.is-gold {
+  color: var(--gold-dark);
+  background: rgba(212, 175, 55, 0.16);
+  border-color: rgba(212, 175, 55, 0.4);
+}
+
+/* Mobile Fixed-Height 2-Column Game Tile Grid (<= 768px) — ZERO height jump, ZERO text clipping! */
+@media (max-width: 768px) {
+  .modal-overlay.bottom-sheet .modal-card.modal-workshop,
+  .modal-overlay.bottom-sheet .modal-card.modal-catalog {
+    height: 62dvh !important;
+    min-height: 360px !important;
+    max-height: 520px !important;
+  }
+
+  .modal-workshop .modal-header {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding: 8px 10px !important;
+  }
+
+  .modal-workshop .modal-header-extra {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .ws-header-queue {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ws-header-slots {
+    flex: 1;
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+
+  .ws-header-slots .queue-slot {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 52px !important;
+  }
+
+  .modal-overlay.bottom-sheet .card-grid-2.game-shelf-grid,
+  .modal-overlay.bottom-sheet .card-grid-2.game-shelf-grid.ws-recipe-grid {
+    display: grid !important;
+    grid-auto-flow: row !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-columns: unset !important;
+    overflow-x: visible !important;
+    gap: 8px !important;
+    padding: 2px 0 8px !important;
+  }
+
+  .game-tile-art {
+    height: 74px;
+  }
+
+  .game-tile-img {
+    width: 56px;
+    height: 56px;
+  }
+
+  .game-tile-name {
+    font-size: 12.5px;
+  }
+
+  .source-hint-card.source-hint-popover {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    left: 8px;
+    right: 8px;
+    top: 6px;
+  }
+
+  .source-hint-actions {
+    justify-content: flex-end;
   }
 }

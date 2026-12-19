@@ -42,9 +42,6 @@
     els.cropBarWrap = document.getElementById('crop-bar-wrap');
     els.cropToggleBtn = document.getElementById('btn-crop-toggle');
     els.cropBar = document.getElementById('crop-bar');
-    if (els.cropBarWrap && global.innerWidth <= 768) {
-      els.cropBarWrap.classList.add('collapsed');
-    }
     els.modeBanner = document.getElementById('mode-banner');
     els.modeBannerText = document.getElementById('mode-banner-text');
     els.modeBannerActions = document.getElementById('mode-banner-actions');
@@ -54,9 +51,11 @@
     els.villagerReward = document.getElementById('villager-card-reward');
     els.villagerQuote = document.getElementById('villager-card-quote');
     els.modalOverlay = document.getElementById('modal-overlay');
+    els.modalCard = document.getElementById('modal-card');
     els.modalIcon = document.getElementById('modal-icon');
     els.modalTitle = document.getElementById('modal-title');
     els.modalSubtitle = document.getElementById('modal-subtitle');
+    els.modalHeaderExtra = document.getElementById('modal-header-extra');
     els.modalBody = document.getElementById('modal-body');
     els.badgeTruck = document.getElementById('badge-truck');
     els.badgeTrain = document.getElementById('badge-train');
@@ -213,7 +212,7 @@
     });
 
     // Track pointer state inside modal so background timer refreshes NEVER destroy a button mid-click (#6)!
-    els.modalBody.addEventListener('pointerdown', function () { isPointerDownInModal = true; });
+    (els.modalCard || els.modalBody).addEventListener('pointerdown', function () { isPointerDownInModal = true; });
     global.addEventListener('pointerup', function () { isPointerDownInModal = false; });
     global.addEventListener('pointercancel', function () { isPointerDownInModal = false; });
 
@@ -228,8 +227,12 @@
       }
     }, { passive: false });
 
-    // Event delegation inside modal body for snappy, leak-free interactivity
+    // Event delegation inside modal body & header (for merged Build/Shop top tabs & Workshop header queue)
     els.modalBody.addEventListener('click', handleModalAction);
+    els.modalTitle.addEventListener('click', handleModalAction);
+    if (els.modalHeaderExtra) {
+      els.modalHeaderExtra.addEventListener('click', handleModalAction);
+    }
   }
 
   function showToast(msg, tone) {
@@ -440,6 +443,7 @@
 
   function setCropBarOpen(show) {
     if (!els.cropBarWrap) return;
+    els.cropBarWrap.classList.remove('collapsed');
     els.cropBarWrap.classList.toggle('contextual-hidden', !show);
     const st = getState();
     if (!show) {
@@ -801,6 +805,59 @@
     return html;
   }
 
+  function renderCompactIngredientPill(state, itemId, reqQty) {
+    const have = EGV.STATE.getItemCount(state, itemId);
+    const meta = EGV.DATA.getItemMeta(itemId);
+    const name = meta ? meta.name : itemId;
+    const kind = EGV.DATA.CROPS[itemId] ? 'crop' : (EGV.DATA.PRODUCTS[itemId] ? 'product' : 'material');
+    const url = EGV.ASSETS && EGV.ASSETS.getPreviewUrl ? EGV.ASSETS.getPreviewUrl(kind, itemId) : null;
+    const iconHtml = url
+      ? '<img class="ing-mini-img" src="' + url + '" alt="' + name + '" />'
+      : EGV.ICONS.get(itemId);
+    if (have < reqQty) {
+      return (
+        '<button type="button" class="ing-pill ing-pill-compact missing ing-pill-btn" data-act="item-source" data-item="' +
+        itemId +
+        '" title="' + name + ' ' + have + '/' + reqQty + '（點擊查看來源）">' +
+        iconHtml +
+        '<span class="ing-qty">' + have + '/' + reqQty + '</span>' +
+        '</button>'
+      );
+    }
+    return (
+      '<span class="ing-pill ing-pill-compact ok" title="' + name + ' ' + have + '/' + reqQty + '">' +
+      iconHtml +
+      '<span class="ing-qty">' + have + '/' + reqQty + '</span>' +
+      '</span>'
+    );
+  }
+
+  function renderWorkshopSlotThumb(productId, altText) {
+    const url = EGV.ASSETS && EGV.ASSETS.getPreviewUrl ? EGV.ASSETS.getPreviewUrl('product', productId) : null;
+    if (url) {
+      return '<img class="queue-slot-img" src="' + url + '" alt="' + (altText || productId) + '" />';
+    }
+    return EGV.ICONS.get(productId);
+  }
+
+  function renderDemandIcons(sources) {
+    const iconMap = {
+      '貨車': 'truck',
+      '火車': 'train',
+      'VIP': 'balloon',
+      '嘉年華': 'sparkle',
+    };
+    const seen = {};
+    let out = '';
+    (sources || []).forEach(function (src) {
+      const key = iconMap[src] || 'truck';
+      if (seen[key]) return;
+      seen[key] = true;
+      out += EGV.ICONS.get(key, 'demand-ico');
+    });
+    return out || EGV.ICONS.get('truck', 'demand-ico');
+  }
+
   function renderIngredientPill(state, itemId, reqQty) {
     const have = EGV.STATE.getItemCount(state, itemId);
     const meta = EGV.DATA.getItemMeta(itemId);
@@ -876,18 +933,18 @@
       btnLabel = '前往蒸汽火車站';
     }
 
+    const isFloating = activeModal && (activeModal.kind === 'workshop' || activeModal.kind === 'build' || activeModal.kind === 'shop');
     return (
-      '<div class="source-hint-card">' +
+      '<div class="source-hint-card' + (isFloating ? ' source-hint-popover' : '') + '">' +
       '<div class="source-hint-text">' +
       EGV.ICONS.get(itemId) +
-      ' ' +
-      text +
+      '<span>' + text + '</span>' +
       '</div>' +
-      '<div style="display:flex;gap:6px;">' +
+      '<div class="source-hint-actions">' +
       (btnLabel
-        ? '<button class="btn btn-sm btn-primary" data-act="jump-source" data-item="' + itemId + '">' + btnLabel + '</button>'
+        ? '<button type="button" class="btn btn-sm btn-primary" data-act="jump-source" data-item="' + itemId + '">' + btnLabel + '</button>'
         : '') +
-      '<button class="btn btn-sm" data-act="close-source-hint">知道了</button>' +
+      '<button type="button" class="btn btn-sm" data-act="close-source-hint" aria-label="關閉提示">' + (isFloating ? '×' : '知道了') + '</button>' +
       '</div>' +
       '</div>'
     );
@@ -1017,8 +1074,12 @@
     const isBottomSheet = kind === 'build' || kind === 'shop' || kind === 'workshop';
     els.modalOverlay.classList.toggle('bottom-sheet', isBottomSheet);
     const cardEl = document.getElementById('modal-card');
-    if (cardEl && EGV.ASSETS && EGV.ASSETS.getUiIconImage) {
-      cardEl.classList.toggle('has-9slice', Boolean(EGV.ASSETS.getUiIconImage('panel-frame')));
+    if (cardEl) {
+      cardEl.classList.toggle('modal-workshop', kind === 'workshop');
+      cardEl.classList.toggle('modal-catalog', kind === 'build' || kind === 'shop');
+      if (EGV.ASSETS && EGV.ASSETS.getUiIconImage) {
+        cardEl.classList.toggle('has-9slice', Boolean(EGV.ASSETS.getUiIconImage('panel-frame')));
+      }
     }
     els.modalOverlay.classList.remove('hidden');
     setCropBarOpen(false);
@@ -1031,6 +1092,12 @@
     activeSourceHint = null;
     els.modalOverlay.classList.add('hidden');
     els.modalOverlay.classList.remove('bottom-sheet');
+    const cardEl = els.modalCard || document.getElementById('modal-card');
+    if (cardEl) {
+      cardEl.classList.remove('modal-workshop');
+      cardEl.classList.remove('modal-catalog');
+    }
+    if (els.modalHeaderExtra) els.modalHeaderExtra.innerHTML = '';
     if (EGV.FTUE) EGV.FTUE.updateSpotlightPosition();
   }
 
@@ -1043,6 +1110,11 @@
     if (kind === 'train') {
       return state.train.status + ':' + (state.train.crates || []).map(function (c) { return c.loaded ? '1' : '0'; }).join('') + ':' + trainTab;
     }
+    // Reset header extra before rendering active modal
+    if (els.modalHeaderExtra && kind !== 'workshop') {
+      els.modalHeaderExtra.innerHTML = '';
+    }
+
     if (kind === 'workshop') {
       const b = state.buildings.find(function (x) { return x.uid === data; });
       if (!b) return 'gone';
@@ -1071,8 +1143,9 @@
         const job = b.queue[0];
         const pct = Math.min(100, (job.elapsed / job.duration) * 100);
         const rem = Math.max(0, Math.ceil(job.duration - job.elapsed));
-        const fill = els.modalBody.querySelector('[data-live-ws-fill]');
-        const txt = els.modalBody.querySelector('[data-live-ws-rem]');
+        const root = els.modalCard || els.modalBody;
+        const fill = root.querySelector('[data-live-ws-fill]');
+        const txt = root.querySelector('[data-live-ws-rem]');
         if (fill) fill.style.width = pct.toFixed(0) + '%';
         if (txt) txt.textContent = rem + 's';
       }
@@ -1138,6 +1211,11 @@
     const prevScroller = els.modalBody.querySelector('.card-grid-2');
     const savedScrollLeft = prevScroller ? prevScroller.scrollLeft : 0;
     const savedScrollTop = els.modalBody.scrollTop;
+
+    // Reset header extra before rendering active modal
+    if (els.modalHeaderExtra && kind !== 'workshop') {
+      els.modalHeaderExtra.innerHTML = '';
+    }
 
     if (kind === 'workshop') {
       renderWorkshopModal(state, activeModal.data);
@@ -1223,13 +1301,97 @@
     }
     const def = EGV.DATA.BUILDINGS[b.typeId];
     setModalHeaderIcon('bubble-craft', 'build');
-    els.modalTitle.textContent = def.name;
-    els.modalSubtitle.textContent = def.desc + '（目前排隊槽 ' + b.maxSlots + ' / 5 格）';
+    els.modalTitle.innerHTML =
+      '<span class="ws-title-name">' + def.name + '</span>' +
+      '<span class="ws-slot-badge">' + b.maxSlots + '/5</span>';
+    els.modalSubtitle.textContent = '';
+
+    // Build compact inline 5-slot queue strip + speedup button right inside the unified header bar!
+    const readyList = b.readyItems || [];
+    const busyCount = b.queue.length;
+    const freeForReady = Math.max(0, b.maxSlots - busyCount);
+    const readySlotModels = [];
+    if (readyList.length > 0) {
+      if (freeForReady === 0) {
+        readySlotModels.push({ productId: readyList[0], count: readyList.length });
+      } else if (readyList.length <= freeForReady) {
+        readyList.forEach(function (pid) {
+          readySlotModels.push({ productId: pid, count: 1 });
+        });
+      } else {
+        for (let r = 0; r < freeForReady - 1; r++) {
+          readySlotModels.push({ productId: readyList[r], count: 1 });
+        }
+        readySlotModels.push({
+          productId: readyList[freeForReady - 1],
+          count: readyList.length - (freeForReady - 1),
+        });
+      }
+    }
+
+    let headerQueueHtml = '<div class="ws-header-queue"><div class="queue-strip ws-header-slots">';
+
+    // 1) Ready-to-collect glowing slots (tap any glowing slot to collect into barn)
+    readySlotModels.forEach(function (rs) {
+      const rProd = EGV.DATA.PRODUCTS[rs.productId];
+      const rName = rProd ? rProd.name : rs.productId;
+      headerQueueHtml +=
+        '<button type="button" class="queue-slot is-ready" data-act="collect-workshop" data-uid="' + b.uid + '" title="點擊收取「' + rName + '」">' +
+        renderWorkshopSlotThumb(rs.productId, rName) +
+        (rs.count > 1 ? '<span class="queue-ready-count">×' + rs.count + '</span>' : '') +
+        '<span class="queue-ready-hint">收成</span>' +
+        '</button>';
+    });
+
+    // 2) Active crafting & queued slots
+    for (let q = 0; q < busyCount; q++) {
+      const job = b.queue[q];
+      const prod = EGV.DATA.PRODUCTS[job.productId];
+      const pct = Math.min(100, (job.elapsed / job.duration) * 100);
+      const rem = Math.max(0, Math.ceil(job.duration - job.elapsed));
+      headerQueueHtml +=
+        '<div class="queue-slot busy" title="' + (prod ? prod.name : job.productId) + '">' +
+        renderWorkshopSlotThumb(job.productId, prod ? prod.name : job.productId) +
+        '<div class="mini-progress"><div class="mini-progress-fill"' + (q === 0 ? ' data-live-ws-fill="1"' : '') + ' style="width:' + pct.toFixed(0) + '%"></div></div>' +
+        '<span class="queue-time-txt"' + (q === 0 ? ' data-live-ws-rem="1"' : '') + '>' + (q === 0 ? rem + 's' : '等候') + '</span>' +
+        '</div>';
+    }
+
+    // 3) Remaining empty unlocked slots (dashed frame + '+' only)
+    const usedUnlocked = Math.min(b.maxSlots, busyCount + (freeForReady > 0 ? readySlotModels.length : 0));
+    for (let eIdx = usedUnlocked; eIdx < b.maxSlots; eIdx++) {
+      headerQueueHtml += '<div class="queue-slot is-empty" aria-label="空置槽"><span class="queue-plus">+</span></div>';
+    }
+
+    // 4) Locked expandable slots up to 5
+    for (let lIdx = b.maxSlots; lIdx < 5; lIdx++) {
+      const expandCost = def.slotExpandCosts[lIdx - 3] || 260;
+      const canExpand = lIdx === b.maxSlots;
+      headerQueueHtml +=
+        '<button type="button" class="queue-slot locked" ' +
+        (canExpand ? 'data-act="expand-slot" data-uid="' + b.uid + '"' : 'disabled') +
+        ' title="擴充排隊槽（' + expandCost + ' 金幣）">' +
+        EGV.ICONS.get('plus') +
+        '<span class="queue-expand-cost">' + expandCost + '</span>' +
+        '</button>';
+    }
+    headerQueueHtml += '</div>';
+
+    if (b.queue.length > 0) {
+      headerQueueHtml +=
+        '<button type="button" class="btn btn-sm ws-speedup-btn" data-act="speedup-workshop" data-uid="' + b.uid + '" title="使用加速券立即完成">' +
+        EGV.ICONS.getHud('icon-ticket') + '<span>加速</span></button>';
+    }
+    headerQueueHtml += '</div>';
+
+    if (els.modalHeaderExtra) {
+      els.modalHeaderExtra.innerHTML = headerQueueHtml;
+    }
 
     let html = renderSourceHintBox(state);
     const demands = getActiveDemands(state);
 
-    // Cross-page Active Crafting Goal Pin Banner (solves "forgot what I came here to craft"!)
+    // Cross-page Active Crafting Goal Pin Banner (compact floating bar if active)
     if (activeCraftingGoal && def.recipes.indexOf(activeCraftingGoal.itemId) !== -1) {
       const gProd = EGV.DATA.PRODUCTS[activeCraftingGoal.itemId];
       const gStock = state.barn[activeCraftingGoal.itemId] || 0;
@@ -1241,75 +1403,21 @@
         '<div class="goal-pin-bar">' +
         '<div class="goal-pin-info">' +
         EGV.ICONS.get(activeCraftingGoal.itemId) +
-        '<span>來自【' + activeCraftingGoal.sourceLabel + '】：需要 <strong>' + (gProd ? gProd.name : activeCraftingGoal.itemId) + '</strong> ×' + gNeed +
-        '（庫存 ' + gStock + (gQueued + gReady > 0 ? ' · 製作/待收 ' + (gQueued + gReady) : '') + '）' +
-        (gTotalHave >= gNeed ? ' ✓ 已排程達標！' : '') + '</span>' +
+        '<span>【' + activeCraftingGoal.sourceLabel + '】需 <strong>' + (gProd ? gProd.name : activeCraftingGoal.itemId) + '</strong> ×' + gNeed +
+        '（存 ' + gStock + (gQueued + gReady > 0 ? ' · 做 ' + (gQueued + gReady) : '') + '）' +
+        (gTotalHave >= gNeed ? ' ✓' : '') + '</span>' +
         '</div>' +
-        '<button class="btn btn-sm" data-act="dismiss-goal">取消提示</button>' +
+        '<button type="button" class="btn btn-sm" data-act="dismiss-goal">×</button>' +
         '</div>';
     }
 
-    // Ready items bar
-    if (b.readyItems.length > 0) {
-      const names = b.readyItems.map(function (pid) {
-        return EGV.DATA.PRODUCTS[pid] ? EGV.DATA.PRODUCTS[pid].name : pid;
-      });
-      html +=
-        '<div class="sub-card ready">' +
-        '<div class="sub-card-head">' +
-        '<div class="sub-card-title">' + EGV.ICONS.get('sparkle') + '<span>已完成茶點（' + b.readyItems.length + ' 件）</span></div>' +
-        '<button class="btn btn-primary btn-sm" data-act="collect-workshop" data-uid="' + b.uid + '">一鍵收入貨倉</button>' +
-        '</div>' +
-        '<div style="font-size:12px;color:var(--ink-soft);">' + names.join('、') + '</div>' +
-        '</div>';
-    }
-
-    // Queue slots (1..5)
-    html += '<div class="sub-card"><div class="sub-card-head"><div class="sub-card-title">' + EGV.ICONS.get('clock') + '<span>生產排隊槽</span></div>';
-    if (b.queue.length > 0) {
-      html +=
-        '<button class="btn btn-sm" data-act="speedup-workshop" data-uid="' + b.uid + '">' +
-        EGV.ICONS.get('ticket') + '加速完成（剩 ' + state.speedupTickets + ' 張）</button>';
-    }
-    html += '</div><div class="queue-strip">';
-
-    for (let i = 0; i < 5; i++) {
-      if (i < b.queue.length) {
-        const job = b.queue[i];
-        const prod = EGV.DATA.PRODUCTS[job.productId];
-        const pct = Math.min(100, (job.elapsed / job.duration) * 100);
-        const rem = Math.max(0, Math.ceil(job.duration - job.elapsed));
-        html +=
-          '<div class="queue-slot busy">' +
-          EGV.ICONS.get(job.productId) +
-          '<span style="font-weight:600;line-height:1.15;">' + prod.name.slice(0, 5) + '</span>' +
-          '<div class="mini-progress"><div class="mini-progress-fill"' + (i === 0 ? ' data-live-ws-fill="1"' : '') + ' style="width:' + pct.toFixed(0) + '%"></div></div>' +
-          '<span style="font-size:10px;color:var(--aqua-deep);"' + (i === 0 ? ' data-live-ws-rem="1"' : '') + '>' + (i === 0 ? rem + 's' : '排隊中') + '</span>' +
-          '</div>';
-      } else if (i < b.maxSlots) {
-        html += '<div class="queue-slot"><span style="color:var(--ink-soft);">空閒槽 ' + (i + 1) + '</span></div>';
-      } else {
-        const expandCost = def.slotExpandCosts[i - 3] || 260;
-        const canExpand = i === b.maxSlots;
-        html +=
-          '<button class="queue-slot locked" ' +
-          (canExpand ? 'data-act="expand-slot" data-uid="' + b.uid + '"' : 'disabled') +
-          '>' +
-          EGV.ICONS.get('plus') +
-          '<span style="font-weight:700;color:var(--gold-dark);">' + expandCost + ' 幣</span>' +
-          '<span style="font-size:10px;color:var(--ink-soft);">擴充槽位</span>' +
-          '</button>';
-      }
-    }
-    html += '</div></div>';
-
-    // Recipes (sort active crafting goal to top so player sees it immediately!)
+    // Recipes as Township-style vertical Game Tiles (equal height, zero clipping!)
     const sortedRecipes = def.recipes.slice().sort(function (a, c) {
       if (activeCraftingGoal && a === activeCraftingGoal.itemId) return -1;
       if (activeCraftingGoal && c === activeCraftingGoal.itemId) return 1;
       return 0;
     });
-    html += '<div class="card-grid-2">';
+    html += '<div class="card-grid-2 game-shelf-grid ws-recipe-grid">';
     sortedRecipes.forEach(function (pid) {
       const p = EGV.DATA.PRODUCTS[pid];
       const locked = p.unlockLevel > state.level;
@@ -1324,35 +1432,37 @@
       if (demand) {
         const met = stock + queuedCount + readyCount >= demand.total;
         demandBadge =
-          '<span class="demand-pill' + (met ? ' met' : '') + '">' +
-          demand.sources.join('/') + '需 ×' + demand.total + (met ? ' ✓' : '') +
+          '<span class="demand-pill game-tile-corner-l' + (met ? ' met' : '') + '" title="訂單需求 ×' + demand.total + '">' +
+          renderDemandIcons(demand.sources) +
+          '<span>×' + demand.total + (met ? ' ✓' : '') + '</span>' +
           '</span>';
       }
 
-      let ingHtml = '<div class="ingredient-list">';
+      let ingHtml = '<div class="ingredient-list ws-ing-list">';
       Object.keys(p.ingredients).forEach(function (iid) {
-        ingHtml += renderIngredientPill(state, iid, p.ingredients[iid]);
+        ingHtml += renderCompactIngredientPill(state, iid, p.ingredients[iid]);
       });
       ingHtml += '</div>';
 
+      const thumbUrl = EGV.ASSETS && EGV.ASSETS.getPreviewUrl ? EGV.ASSETS.getPreviewUrl('product', pid) : null;
+      const artHtml = thumbUrl
+        ? '<img class="game-tile-img" src="' + thumbUrl + '" alt="' + p.name + '" loading="lazy" />'
+        : EGV.ICONS.get(pid);
+
       html +=
-        '<div class="sub-card' + (isGoal ? ' goal-highlight' : '') + '">' +
-        '<div class="card-thumb-row">' +
-        renderCardThumb('product', pid, pid, p.name) +
-        '<div class="card-thumb-content">' +
-        '<div class="sub-card-head">' +
-        '<div class="sub-card-title"><span>' + p.name + '</span></div>' +
-        '<span class="tag tag-aqua">庫存 ' + stock + '</span>' +
+        '<div class="sub-card game-tile-card ws-recipe-card' + (isGoal ? ' goal-highlight' : '') + '">' +
+        '<div class="game-tile-art">' +
+        demandBadge +
+        '<span class="tag tag-aqua game-tile-corner-r">存 ' + stock + '</span>' +
+        artHtml +
         '</div>' +
-        (demandBadge ? '<div>' + demandBadge + '</div>' : '') +
+        '<div class="game-tile-name" title="' + p.name + '">' + p.name + '</div>' +
         ingHtml +
-        '</div>' +
-        '</div>' +
-        '<div class="sub-card-head" style="margin-top:auto;">' +
-        '<span class="tag">' + p.craftTime + ' 秒 · +' + p.xp + ' XP</span>' +
+        '<div class="ws-tile-meta">' + p.craftTime + 's · +' + p.xp + ' XP</div>' +
+        '<div class="game-tile-cta-wrap">' +
         (locked
-          ? '<span class="tag">Lv.' + p.unlockLevel + ' 解鎖</span>'
-          : '<button class="btn btn-sm ' + (enough ? 'btn-primary' : '') + '" data-act="enqueue" data-uid="' + b.uid + '" data-pid="' + pid + '"' + (!enough || b.queue.length >= b.maxSlots ? ' disabled' : '') + '>加入排隊</button>') +
+          ? '<span class="game-tile-status">Lv.' + p.unlockLevel + '</span>'
+          : '<button type="button" class="btn btn-sm game-tile-cta ' + (enough ? 'btn-primary' : '') + '" data-act="enqueue" data-uid="' + b.uid + '" data-pid="' + pid + '"' + (!enough || b.queue.length >= b.maxSlots ? ' disabled' : '') + '>排隊</button>') +
         '</div>' +
         '</div>';
     });
@@ -1584,61 +1694,70 @@
     els.modalBody.innerHTML = html;
   }
 
+  function renderCatalogHeader(mode) {
+    setModalHeaderIcon(mode === 'shop' ? 'icon-shop' : 'icon-build', mode === 'shop' ? 'shop' : 'build');
+    els.modalTitle.innerHTML =
+      '<div class="catalog-top-tabs" role="tablist" aria-label="建造與商店分頁">' +
+      '<button type="button" role="tab" class="tab-pill catalog-main-tab' + (mode === 'build' ? ' active' : '') + '" data-act="catalog-mode" data-mode="build" aria-selected="' + (mode === 'build') + '">建造</button>' +
+      '<button type="button" role="tab" class="tab-pill catalog-main-tab' + (mode === 'shop' ? ' active' : '') + '" data-act="catalog-mode" data-mode="shop" aria-selected="' + (mode === 'shop') + '">商店</button>' +
+      '</div>';
+    els.modalSubtitle.textContent = '';
+  }
+
   function renderShopModal(state) {
-    setModalHeaderIcon('icon-shop', 'shop');
-    els.modalTitle.textContent = '伯爵茶山谷商店';
-    els.modalSubtitle.textContent = '購買並解鎖新植物種子；購買後即可永久免費播種。';
+    renderCatalogHeader('shop');
 
     const tabs = [
       { id: 'seeds', label: '種子商店' },
-      { id: 'supplies', label: '特惠補給（預留擴充）' },
+      { id: 'supplies', label: '特惠補給' },
     ];
 
-    let html = renderSourceHintBox(state) + '<div class="tab-row">';
+    let html = renderSourceHintBox(state) + '<div class="tab-row catalog-subtabs">';
     tabs.forEach(function (t) {
       html +=
-        '<button class="tab-pill' + (shopTab === t.id ? ' active' : '') + '" data-act="shop-tab" data-tab="' + t.id + '">' + t.label + '</button>';
+        '<button type="button" class="tab-pill' + (shopTab === t.id ? ' active' : '') + '" data-act="shop-tab" data-tab="' + t.id + '">' + t.label + '</button>';
     });
     html += '</div>';
 
     if (shopTab === 'supplies') {
       html +=
-        '<div class="sub-card">' +
-        '<div class="sub-card-head">' +
-        '<div class="sub-card-title">' + EGV.ICONS.get('sparkle') + '<span>山谷市集擴充預留區</span></div>' +
-        '<span class="tag tag-gold">即將推出</span>' +
+        '<div class="catalog-empty-shelf">' +
+        '<div class="sub-card game-tile-card catalog-coming-card">' +
+        '<div class="game-tile-art">' + EGV.ICONS.get('sparkle') + '</div>' +
+        '<div class="game-tile-name">山谷特惠補給</div>' +
+        '<div class="ws-tile-meta">季節裝飾・加速禮包・建材市集</div>' +
+        '<div class="game-tile-cta-wrap"><span class="game-tile-status is-gold">即將推出</span></div>' +
         '</div>' +
-        '<p style="font-size:12.5px;color:var(--ink-soft);line-height:1.5;">此分頁已為未來新增之「限定季節裝飾、加速沙漏禮包、稀有建材市集」預留資料驅動擴充位。</p>' +
         '</div>';
       els.modalBody.innerHTML = html;
       return;
     }
 
-    html += '<div class="card-grid-2">';
+    html += '<div class="card-grid-2 game-shelf-grid catalog-grid">';
     EGV.DATA.CROP_ORDER.forEach(function (cid) {
       const c = EGV.DATA.CROPS[cid];
       const owned = EGV.STATE.isCropUnlocked(state, cid);
       const lvLocked = c.unlockLevel > state.level;
       const afford = state.coins >= (c.seedCost || 0);
+      const thumbUrl = EGV.ASSETS && EGV.ASSETS.getPreviewUrl ? EGV.ASSETS.getPreviewUrl('crop', cid) : null;
+      const artHtml = thumbUrl
+        ? '<img class="game-tile-img" src="' + thumbUrl + '" alt="' + c.name + '" loading="lazy" />'
+        : EGV.ICONS.get(cid);
+
       html +=
-        '<div class="sub-card' + (owned ? ' ready' : '') + '">' +
-        '<div class="card-thumb-row">' +
-        renderCardThumb('crop', cid, cid, c.name) +
-        '<div class="card-thumb-content">' +
-        '<div class="sub-card-head">' +
-        '<div class="sub-card-title"><span>' + c.name + '</span></div>' +
-        '<span class="tag tag-aqua">' + c.growTime + 's</span>' +
+        '<div class="sub-card game-tile-card catalog-card' + (owned ? ' ready' : '') + '" title="' + (c.desc || c.name) + '">' +
+        '<div class="game-tile-art">' +
+        '<span class="tag tag-sage game-tile-corner-l">+' + c.xp + ' XP</span>' +
+        '<span class="tag tag-aqua game-tile-corner-r">' + c.growTime + 's</span>' +
+        artHtml +
         '</div>' +
-        '<p style="font-size:11.5px;color:var(--ink-soft);line-height:1.4;">' + (c.desc || '') + '</p>' +
-        '</div>' +
-        '</div>' +
-        '<div class="sub-card-head" style="margin-top:auto;">' +
-        '<span class="tag tag-sage">收成 +' + c.xp + ' XP</span>' +
+        '<div class="game-tile-name">' + c.name + '</div>' +
+        '<div class="game-tile-cta-wrap">' +
         (owned
-          ? '<span class="tag tag-sage">已解鎖 · 免費播種</span>'
+          ? '<span class="game-tile-status is-ok">已解鎖</span>'
           : (lvLocked
-            ? '<span class="tag">Lv.' + c.unlockLevel + ' 開放</span>'
-            : '<button class="btn btn-sm ' + (afford ? 'btn-gold' : '') + '" data-act="buy-seed" data-cid="' + cid + '"' + (!afford ? ' disabled' : '') + '>' + c.seedCost + ' 金幣購買</button>')) +
+            ? '<span class="game-tile-status">Lv.' + c.unlockLevel + '</span>'
+            : '<button type="button" class="btn btn-sm game-tile-cta ' + (afford ? 'btn-gold' : '') + '" data-act="buy-seed" data-cid="' + cid + '"' + (!afford ? ' disabled' : '') + '>' + EGV.ICONS.getHud('icon-coin') + '<span>' + c.seedCost + '</span></button>')) +
         '</div>' +
         '</div>';
     });
@@ -1647,9 +1766,7 @@
   }
 
   function renderBuildModal(state) {
-    setModalHeaderIcon('icon-build', 'build');
-    els.modalTitle.textContent = '山谷建築與景觀建造';
-    els.modalSubtitle.textContent = '選擇建築後，地圖會柔和標示推薦分區，點擊草地即可落成。';
+    renderCatalogHeader('build');
 
     const tabs = [
       { id: 'workshop', label: '茶點工坊' },
@@ -1660,12 +1777,12 @@
     ];
     if (buildTab === 'seeds') buildTab = 'workshop';
 
-    let html = renderSourceHintBox(state) + '<div class="tab-row">';
+    let html = renderSourceHintBox(state) + '<div class="tab-row catalog-subtabs">';
     tabs.forEach(function (t) {
       html +=
-        '<button class="tab-pill' + (buildTab === t.id ? ' active' : '') + '" data-act="build-tab" data-tab="' + t.id + '">' + t.label + '</button>';
+        '<button type="button" class="tab-pill' + (buildTab === t.id ? ' active' : '') + '" data-act="build-tab" data-tab="' + t.id + '">' + t.label + '</button>';
     });
-    html += '</div><div class="card-grid-2">';
+    html += '</div><div class="card-grid-2 game-shelf-grid catalog-grid">';
 
     const stats = EGV.STATE.getPopulationStats(state);
     Object.keys(EGV.DATA.BUILDINGS).forEach(function (bid) {
@@ -1679,30 +1796,30 @@
       const maxed = count >= maxAllowed;
       const afford = state.coins >= cost;
 
-      let bonusTag = def.size + '×' + def.size;
-      if (def.popBonus) bonusTag += ' · +' + def.popBonus + ' 人口';
-      if (def.happinessBonus) bonusTag += ' · +' + def.happinessBonus + ' 幸福';
+      let specTag = def.size + '×' + def.size;
+      if (def.popBonus) specTag = '+' + def.popBonus + ' 人';
+      else if (def.happinessBonus) specTag = '+' + def.happinessBonus + ' 幸';
 
       const fallbackIcon = bid === 'farmland' ? 'assam-tea' : (bid === 'cobblestone-path' ? 'compass' : 'build');
+      const thumbUrl = EGV.ASSETS && EGV.ASSETS.getPreviewUrl ? EGV.ASSETS.getPreviewUrl('building', bid) : null;
+      const artHtml = thumbUrl
+        ? '<img class="game-tile-img" src="' + thumbUrl + '" alt="' + def.name + '" loading="lazy" />'
+        : EGV.ICONS.get(fallbackIcon);
+
       html +=
-        '<div class="sub-card">' +
-        '<div class="card-thumb-row">' +
-        renderCardThumb('building', bid, fallbackIcon, def.name) +
-        '<div class="card-thumb-content">' +
-        '<div class="sub-card-head">' +
-        '<div class="sub-card-title"><span>' + def.name + '</span></div>' +
-        '<span class="tag">' + count + '/' + maxAllowed + '</span>' +
+        '<div class="sub-card game-tile-card catalog-card" title="' + (def.desc || def.name) + '">' +
+        '<div class="game-tile-art">' +
+        '<span class="tag tag-sage game-tile-corner-l">' + specTag + '</span>' +
+        '<span class="tag game-tile-corner-r">' + count + '/' + maxAllowed + '</span>' +
+        artHtml +
         '</div>' +
-        '<p style="font-size:11.5px;color:var(--ink-soft);line-height:1.4;">' + def.desc + '</p>' +
-        '</div>' +
-        '</div>' +
-        '<div class="sub-card-head" style="margin-top:auto;">' +
-        '<span class="tag tag-sage">' + bonusTag + '</span>' +
+        '<div class="game-tile-name">' + def.name + '</div>' +
+        '<div class="game-tile-cta-wrap">' +
         (locked
-          ? '<span class="tag tag-gold">' + (vipLocked ? 'VIP 限定解鎖' : 'Lv.' + def.unlockLevel + ' 解鎖') + '</span>'
+          ? '<span class="game-tile-status is-gold">' + (vipLocked ? 'VIP 限定' : 'Lv.' + def.unlockLevel) + '</span>'
           : (maxed
-            ? '<span class="tag">已達上限</span>'
-            : '<button class="btn btn-sm ' + (afford ? 'btn-primary' : '') + '" data-act="start-place" data-bid="' + bid + '"' + (!afford ? ' disabled' : '') + '>' + cost + ' 金幣建造</button>')) +
+            ? '<span class="game-tile-status">已達上限</span>'
+            : '<button type="button" class="btn btn-sm game-tile-cta ' + (afford ? 'btn-primary' : '') + '" data-act="start-place" data-bid="' + bid + '"' + (!afford ? ' disabled' : '') + '>' + EGV.ICONS.getHud('icon-coin') + '<span>' + cost + '</span></button>')) +
         '</div>' +
         '</div>';
     });
@@ -1882,6 +1999,13 @@
     } else if (act === 'upgrade-storage') {
       EGV.SIM.upgradeStorage(state, btn.getAttribute('data-kind'));
       renderActiveModal();
+    } else if (act === 'catalog-mode') {
+      const nextMode = btn.getAttribute('data-mode') === 'shop' ? 'shop' : 'build';
+      if (activeModal && activeModal.kind !== nextMode) {
+        activeModal.kind = nextMode;
+        activeSourceHint = null;
+        renderActiveModal();
+      }
     } else if (act === 'build-tab') {
       buildTab = btn.getAttribute('data-tab');
       renderActiveModal();
@@ -1976,10 +2100,11 @@
       }
     } else if (act === 'pick-avatar') {
       state.avatarId = btn.getAttribute('data-avatar') || 'butler-alfred';
+      if (EGV.STORAGE && EGV.STORAGE.save) EGV.STORAGE.save(state);
       EGV.AUDIO.playPop();
       updateHud();
       renderMilestoneModal(state);
-      showToast('已更換莊園主頭像！', 'accent');
+      showToast('已更換莊園主頭像並自動存檔！', 'accent');
     } else if (act === 'replay-fireworks') {
       EGV.SIM.spawnFireworks(state, 7);
     } else if (act === 'close-modal') {

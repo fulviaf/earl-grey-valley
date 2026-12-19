@@ -24,6 +24,7 @@
       buildings: state.buildings,
       nextBuildingUid: state.nextBuildingUid,
       selectedCrop: state.selectedCrop,
+      avatarId: state.avatarId || 'butler-alfred',
       weatherIndex: state.weatherIndex,
       weatherTimer: state.weatherTimer,
       truckOrders: state.truckOrders,

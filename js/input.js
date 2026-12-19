@@ -142,6 +142,11 @@
    * then falls back to exact isometric ground-tile lookup for 1x1 farmland, paths & decor.
    */
   function hitTestBuilding(state, x, y, tile) {
+    // If the tapped ground tile itself is a farmland plot, prioritize it so neighboring 2.5D roofs never steal farm taps!
+    const groundB = EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
+    if (groundB && groundB.typeId === 'farmland') {
+      return groundB;
+    }
     const list = EGV.RENDERER && EGV.RENDERER.hitRegions && EGV.RENDERER.hitRegions.buildings;
     if (list && list.length) {
       for (let i = list.length - 1; i >= 0; i--) {
@@ -151,7 +156,7 @@
         }
       }
     }
-    return EGV.STATE.getBuildingAt(state, tile.gx, tile.gy);
+    return groundB;
   }
 
   function onPointerDown(e) {
@@ -201,7 +206,7 @@
           if (!isBarOpen || !state.selectedCrop) {
             if (callbacks.onCropBarContext) callbacks.onCropBarContext(true);
             EGV.AUDIO.playPop();
-            pointerKind = null;
+            pointerKind = 'open-seed-bar';
             return;
           }
         }
@@ -326,10 +331,11 @@
     const pt = getCanvasCoords(e);
     const wasSweep = pointerKind === 'farm-sweep';
     const wasPinch = pointerKind === 'pinch';
+    const wasOpenedSeedBar = pointerKind === 'open-seed-bar';
     pointerKind = null;
     primaryPointerId = null;
 
-    if (dragged || wasSweep || wasPinch) return;
+    if (dragged || wasSweep || wasPinch || wasOpenedSeedBar) return;
 
     handleTap(pt.x, pt.y, (info && info.type) || e.pointerType || 'mouse');
   }
